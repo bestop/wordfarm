@@ -1869,16 +1869,27 @@ class Renderer {
     ctx.beginPath();
     ctx.ellipse(headR * 0.42, headY + headR * 0.52, headR * 0.72, headR * 0.50, 0.3, 0, Math.PI * 2);
     ctx.fill();
-    // 冰霜小白点 ×4（v97 +2）
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.beginPath();
-    ctx.arc(-headR * 0.50, headY - headR * 0.10, headR * 0.045, 0, Math.PI * 2);
-    ctx.arc( headR * 0.34, headY - headR * 0.60, headR * 0.04, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(-headR * 0.30, headY + headR * 0.30, headR * 0.035, 0, Math.PI * 2);
-    ctx.arc( headR * 0.58, headY + headR * 0.10, headR * 0.038, 0, Math.PI * 2);
-    ctx.fill();
+    // 冰霜晶花 ×4（v103: 四向晶芒替代圆点，霜冻质感更精致）
+    const frostFlake = (fx2, fy2, fr) => {
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = Math.max(1, headR * 0.020);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let k = 0; k < 4; k++) {
+        const fa = k * Math.PI / 4;
+        ctx.moveTo(fx2 - Math.cos(fa) * fr, fy2 - Math.sin(fa) * fr);
+        ctx.lineTo(fx2 + Math.cos(fa) * fr, fy2 + Math.sin(fa) * fr);
+      }
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.80)';
+      ctx.beginPath();
+      ctx.arc(fx2, fy2, fr * 0.30, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    frostFlake(-headR * 0.50, headY - headR * 0.10, headR * 0.055);
+    frostFlake( headR * 0.34, headY - headR * 0.60, headR * 0.050);
+    frostFlake(-headR * 0.30, headY + headR * 0.30, headR * 0.045);
+    frostFlake( headR * 0.58, headY + headR * 0.10, headR * 0.048);
     ctx.restore();
     ctx.fillStyle = 'rgba(255,255,255,0.36)';
     ctx.beginPath();
@@ -2230,6 +2241,10 @@ class Renderer {
     safeRoundRect(ctx, -r * 0.14, headY + headR * 0.55, r * 0.28, r * 0.50, r * 0.12);
     ctx.fill(); ctx.stroke();
 
+    // ---- 1.5 头后绿叶托 ×2（v103: PvZ 经典——紫头下后方大绿叶托举，先画被头压住根部）----
+    this._pvzLeaf(ctx, -headR * 0.84, headY + headR * 0.46, headR * 0.62, headR * 0.30, -1, '#4E9133', '#2F5E1E', 2.8);
+    this._pvzLeaf(ctx,  headR * 0.84, headY + headR * 0.46, headR * 0.62, headR * 0.30,  1, '#5FA83E', '#2F5E1E', 2.8);
+
     // ---- 2. 头部（咬合前冲保留）----
     const snapLungeX = Math.sin(biteP * Math.PI) * r * 0.10;
     const snapLungeY = -Math.sin(biteP * Math.PI) * r * 0.08;
@@ -2455,6 +2470,12 @@ class Renderer {
       const angle = (i / 12) * Math.PI * 2 + wobble * 1.4;
       petal(petalRad, petalLen, petalWid, angle,
         ['#FFC53E', '#FFD53E', '#FFE47A'], OUT);
+    }
+    // v103: 内层第三圈短瓣 ×8（根落花盘缘、瓣间空隙填充，花型更饱满立体）
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2 + Math.PI / 8 + wobble * 1.1;
+      petal(headR * 0.66, headR * 0.30, petalWid * 0.70, angle,
+        ['#F5B226', '#FFC53E', '#FFDA5E'], OUT);
     }
 
     // ---- 3. 花盘（暖橙径向渐变，占花头主体；v97 再加大 0.66→0.72 脸部更聚焦）----

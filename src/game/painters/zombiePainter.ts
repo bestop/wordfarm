@@ -622,6 +622,15 @@ function headgear(Z: ZState, pen: Pen) {
     ctx.moveTo(-halfBot * 0.34, rimY - U * 0.16)
     ctx.lineTo(-halfBot * 0.14, rimY - U * 0.34)
     ctx.stroke()
+    // v103 桶身砸痕凹陷 ×1（与小程序同源：暗斑 + 下缘亮边，被敲过的旧铁桶体积感）
+    ctx.fillStyle = 'rgba(55,43,85,0.38)'
+    ctx.beginPath()
+    ctx.ellipse(halfBot * 0.40, topY + U * 0.36, hRX * 0.15, U * 0.11, 0.4, 0, Math.PI * 2)
+    ctx.fill()
+    pen.set(ctx, 'rgba(255,255,255,0.30)', pen.w(STROKE.THIN) * 0.6)
+    ctx.beginPath()
+    ctx.ellipse(halfBot * 0.40, topY + U * 0.36, hRX * 0.15, U * 0.11, 0.4, Math.PI * 0.30, Math.PI * 0.95)
+    ctx.stroke()
     ctx.fillStyle = COLORS.Z_BUCKET_DARK
     ctx.beginPath()
     ctx.moveTo(-halfBot * 1.04, rimY - hRY * 0.10)

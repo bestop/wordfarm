@@ -826,11 +826,27 @@ function drawFreezer(ctx: Ctx2D, pen: Pen, p: PlantPaintCtx, r: number) {
   ctx.arc(-headR * 0.50, headY - headR * 0.10, headR * 0.045, 0, Math.PI * 2)
   ctx.arc(headR * 0.34, headY - headR * 0.60, headR * 0.04, 0, Math.PI * 2)
   ctx.fill()
-  // 冰霜小白点 ×4（v97 +2）
-  ctx.beginPath()
-  ctx.arc(-headR * 0.30, headY + headR * 0.30, headR * 0.035, 0, Math.PI * 2)
-  ctx.arc(headR * 0.58, headY + headR * 0.10, headR * 0.038, 0, Math.PI * 2)
-  ctx.fill()
+  // 冰霜晶花 ×4（v103 与小程序同源：四向晶芒替代圆点）
+  const frostFlake = (fx2: number, fy2: number, fr: number) => {
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'
+    ctx.lineWidth = Math.max(1, headR * 0.020)
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    for (let k = 0; k < 4; k++) {
+      const fa = (k * Math.PI) / 4
+      ctx.moveTo(fx2 - Math.cos(fa) * fr, fy2 - Math.sin(fa) * fr)
+      ctx.lineTo(fx2 + Math.cos(fa) * fr, fy2 + Math.sin(fa) * fr)
+    }
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(255,255,255,0.80)'
+    ctx.beginPath()
+    ctx.arc(fx2, fy2, fr * 0.30, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  frostFlake(-headR * 0.50, headY - headR * 0.10, headR * 0.055)
+  frostFlake(headR * 0.34, headY - headR * 0.60, headR * 0.050)
+  frostFlake(-headR * 0.30, headY + headR * 0.30, headR * 0.045)
+  frostFlake(headR * 0.58, headY + headR * 0.10, headR * 0.048)
   ctx.restore()
   ctx.fillStyle = 'rgba(255,255,255,0.36)'
   ctx.beginPath()
@@ -1150,6 +1166,10 @@ function drawChomper(ctx: Ctx2D, pen: Pen, p: PlantPaintCtx, r: number) {
   safeRoundRect(ctx, -r * 0.14, headY + headR * 0.55, r * 0.28, r * 0.50, r * 0.12)
   ctx.fill(); ctx.stroke()
 
+  // v103 头后绿叶托 ×2（与小程序同源：PvZ 经典——紫头下后方大绿叶托举，先画被头压住根部）
+  pvzLeaf(ctx, pen, -headR * 0.84, headY + headR * 0.46, headR * 0.62, headR * 0.30, -1, '#4E9133', '#2F5E1E', 2.8)
+  pvzLeaf(ctx, pen, headR * 0.84, headY + headR * 0.46, headR * 0.62, headR * 0.30, 1, '#5FA83E', '#2F5E1E', 2.8)
+
   ctx.save()
   const snapLungeX = Math.sin(biteP * Math.PI) * r * 0.10
   const snapLungeY = -Math.sin(biteP * Math.PI) * r * 0.08
@@ -1352,6 +1372,12 @@ function drawSunflower(ctx: Ctx2D, pen: Pen, p: PlantPaintCtx, r: number) {
     const angle = (i / 12) * Math.PI * 2 + wobble * 1.4
     petal(petalRad, petalLen, petalWid, angle,
       ['#FFC53E', '#FFD53E', '#FFE47A'], OUT)
+  }
+  // v103: 内层第三圈短瓣 ×8（与小程序同源：花型更饱满立体）
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2 + Math.PI / 8 + wobble * 1.1
+    petal(headR * 0.66, headR * 0.30, petalWid * 0.70, angle,
+      ['#F5B226', '#FFC53E', '#FFDA5E'], OUT)
   }
 
   // 花盘（v97 再加大 0.66→0.72 脸部更聚焦）

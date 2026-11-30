@@ -632,6 +632,15 @@ function _zpHeadgear(Z, R) {
     ctx.moveTo(-halfBot * 0.34, rimY - U * 0.16);
     ctx.lineTo(-halfBot * 0.14, rimY - U * 0.34);
     ctx.stroke();
+    // v103 桶身砸痕凹陷 ×1（暗斑 + 下缘亮边，被敲过的旧铁桶体积感）
+    ctx.fillStyle = 'rgba(55,43,85,0.38)';
+    ctx.beginPath();
+    ctx.ellipse(halfBot * 0.40, topY + U * 0.36, hRX * 0.15, U * 0.11, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    R._setStroke(Z.ctx, 'rgba(255,255,255,0.30)', R._strokeW(Z.T.STROKE.THIN) * 0.6);
+    ctx.beginPath();
+    ctx.ellipse(halfBot * 0.40, topY + U * 0.36, hRX * 0.15, U * 0.11, 0.4, Math.PI * 0.30, Math.PI * 0.95);
+    ctx.stroke();
     // 厚底缘环带
     ctx.fillStyle = Z.T.COLORS.Z_BUCKET_DARK;
     ctx.beginPath();
