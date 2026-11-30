@@ -405,6 +405,8 @@ Page({
     if (this._gameOverTimer) { clearTimeout(this._gameOverTimer); this._gameOverTimer = null; }
     // v61: 彩带整层卸载计时器
     if (this._confettiTimer) { clearTimeout(this._confettiTimer); this._confettiTimer = null; }
+    // v102: canvas 初始化重试 timer（防已销毁页面继续重试 → 误弹「初始化失败」）
+    if (this._canvasInitTimer) { clearTimeout(this._canvasInitTimer); this._canvasInitTimer = null; }
     gameManager.destroy();
   },
 
@@ -445,7 +447,13 @@ Page({
           if (!res || !res[0] || !res[0].node) {
             if (attempt < MAX_ATTEMPTS) {
               console.warn('[Game] Canvas节点未就绪，第' + (attempt + 1) + '次重试...');
-              setTimeout(() => this._tryInitCanvasNode(dpr, attempt + 1), 100);
+              // v102: 重试 timer 登记 _canvasInitTimer — 旧版匿名 setTimeout 未登记，
+              //   页面秒进秒出时 onUnload 后重试仍执行：已销毁页面上 query 返回空 →
+              //   重试到 5 次 → _showInitError 弹「初始化失败」（实际只是退出及时）
+              this._canvasInitTimer = setTimeout(() => {
+                this._canvasInitTimer = null;
+                this._tryInitCanvasNode(dpr, attempt + 1);
+              }, 100);
               return;
             }
             console.error('[Game] Canvas节点获取失败（已重试' + MAX_ATTEMPTS + '次）');

@@ -945,8 +945,12 @@ export class GameEngine {
     this.waveTimer += dt
     while (this.waveQueue.length && this.waveTimer >= LEVEL.KING_WAVE_STAGGER_MS) {
       this.waveTimer -= LEVEL.KING_WAVE_STAGGER_MS
-      const item = this.waveQueue.shift()
-      if (item) this._spawnZombie(item.type, item.lane, 0, 1) // 僵尸王血量恒定不随坡道
+      const item = this.waveQueue[0]
+      // v102: spawn 成功才 shift — 旧版先 shift 后 spawn，POOL_MAX 满时僵尸王被直接丢弃
+      //   （「终局大波」名存实亡）；现保留队首下一帧重试（与小程序 v102 同款防御）
+      const z = this._spawnZombie(item.type, item.lane, 0, 1) // 僵尸王血量恒定不随坡道
+      if (z) this.waveQueue.shift()
+      else break
     }
   }
 
@@ -970,8 +974,11 @@ export class GameEngine {
     if (!this.midWaveQueue.length) return
     this.midWaveTimer -= dt
     while (this.midWaveQueue.length && this.midWaveTimer <= 0) {
-      const item = this.midWaveQueue.shift()
-      if (item) this._spawnZombie(item.type, item.lane, 0)
+      const item = this.midWaveQueue[0]
+      // v102: 同终局大波 — spawn 成功才出队（队首保留重试，不丢中场波内容）
+      const z = this._spawnZombie(item.type, item.lane, 0)
+      if (z) this.midWaveQueue.shift()
+      else break
       this.midWaveTimer += LEVEL.MID_WAVE_STAGGER_MS
     }
   }

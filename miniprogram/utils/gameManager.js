@@ -121,6 +121,7 @@ class GameManager {
     this._finalWaveAt = -1;          // v38: 末关收官起始 gameTime（-1=未进入收官）
     this._questionDeadline = 0;      // v39: 当前题截止时刻（0=无题/解除武装）
     this._questionTimeLimit = (cfg && cfg.questionTimeLimit) || QUIZ.TIMEOUT_FALLBACK_MS;  // v39: 按难度取限时
+    this._diffCfg = cfg;              // v102: 缓存难度配置（_loop/_nextQuestion 每帧免查表）
     this._questionTimeBonusMs = 0;    // v61: 护学限时加成（当前题生效值, 每题在 _nextQuestion 消费）
     this._pendingRecoveryBonusMs = 0; // v61: 护学限时加成（待落位值, answer 错分支预置）
     this._levelTimeMs = this._computeLevelTimeMs(difficulty, cfg, wordBank);   // v41: 一局节奏（易→短/难→长）
@@ -191,7 +192,8 @@ class GameManager {
 
       // v2: 关卡推进（混合模式）— 每 levelTime ms 推进一关
       this.state.levelTimer += dt;
-      const cfg = DIFFICULTY_CONFIG[this.state.difficulty] || DIFFICULTY_CONFIG.junior;  // v50: 兜底 junior
+      // v102: cfg 改读 initGame 缓存（免每帧查表），兜底链保持不变
+      const cfg = this._diffCfg || DIFFICULTY_CONFIG[this.state.difficulty] || DIFFICULTY_CONFIG.junior;
       // v41: 关卡节奏用 initGame 算好的 _levelTimeMs（难度档/词库实际难度），
       //   cfg 此后仅用于 rampCfg（applyLevelRamp）
       const levelTime = this._levelTimeMs || LEVEL.TIME_PER_LEVEL;
@@ -365,7 +367,7 @@ class GameManager {
    * 生成下一题（题目与僵尸解耦，仅用于答题赚取阳光）
    */
   _nextQuestion() {
-    const cfg = DIFFICULTY_CONFIG[this.state.difficulty] || DIFFICULTY_CONFIG.junior;  // v50: 兜底 junior(与 initGame 同款防御, 旧键存量迁移期)
+    const cfg = this._diffCfg || DIFFICULTY_CONFIG[this.state.difficulty] || DIFFICULTY_CONFIG.junior;  // v102: 优先读缓存，兜底链不变
     // v61: 接住护学限时加成（answer 错分支预置）— 每题消费一次, 下一题自然回基础限时
     this._questionTimeBonusMs = this._pendingRecoveryBonusMs || 0;
     this._pendingRecoveryBonusMs = 0;
@@ -565,6 +567,8 @@ class GameManager {
    * @returns {{ok: boolean, value: number}}
    */
   collectSun(sunId) {
+    // v102: 非进行中拒收（暂停/局终后 900ms 结算窗口内可能残留可点阳光）
+    if (!this.state.isPlaying) return { ok: false, value: 0 };
     const res = plantManager.collectSun(sunId);
     if (!res.ok) return { ok: false, value: 0 };
     this._addSunlight(res.value);
@@ -589,7 +593,9 @@ class GameManager {
    * @param {string} type - PLANT_TYPES 键名
    */
   selectPlant(type) {
+    // v102: 仅进行中/暂停态可切选（局终后 900ms 结算窗口内点商店会弹出植物提示浮层）
     if (!PLANT_TYPES[type]) return;
+    if (this.state.phase !== PHASE.PLAYING) return;
     this.state.selectedPlant = (this.state.selectedPlant === type) ? null : type;
     if (this.state.selectedPlant && this.state.shovelSelected) {
       this.state.shovelSelected = false;
@@ -603,6 +609,8 @@ class GameManager {
    * 与植物选择互斥 — 选中铲子时自动取消植物选中（商店栏/放置提示同步收起）
    */
   selectShovel() {
+    // v102: 仅进行中/暂停态可切选（局终后误触防护）
+    if (this.state.phase !== PHASE.PLAYING) return;
     this.state.shovelSelected = !this.state.shovelSelected;
     if (this.state.shovelSelected && this.state.selectedPlant) {
       this.state.selectedPlant = null;

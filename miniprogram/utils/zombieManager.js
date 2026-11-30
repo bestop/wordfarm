@@ -524,19 +524,23 @@ class ZombieManager {
 
     // 1.5 v51: 终局大波按节奏入场 — 与常规生成解耦(spawner 停止后仍生效),
     //   队列对象 push 进 this.zombies 后由下方状态机/渲染/战斗链路自动接管
+    //   v102: acquire 成功才 shift 出队 — 旧版先 shift 后 acquire，pool 满时
+    //   直接丢弃队首（僵尸王可能被吞，「终局大波」名存实亡）；现改为保留队首
+    //   下一帧重试，王与护卫队完整入场才有收官仪式感
     if (this._waveQueue && this._waveQueue.length > 0) {
       this._waveTimer -= dt;
       if (this._waveTimer <= 0) {
-        const entry = this._waveQueue.shift();
+        const entry = this._waveQueue[0];
         const z = this.pool.acquire(createZombie(
           entry.type, entry.lane, this.spawner.baseSpeed, entry.hpMult
         ));
         if (z) {
+          this._waveQueue.shift();          // v102: 成功才出队
           this.zombies.push(z);
           this._dirtyLaneCache();   // v66: 车道缓存置脏
         } else {
-          // pool 满兜底: 丢弃该护卫不阻塞队列（现实并发: 场上+队列 > POOL_MAX 30 极罕见）
-          console.warn('[ZombieManager] 终局大波入场失败(pool 满), 丢弃 type=' + entry.type);
+          // pool 满兜底: 保留队首下一帧重试（王/护卫不丢弃）
+          console.warn('[ZombieManager] 终局大波入场失败(pool 满), 下一帧重试 type=' + entry.type);
         }
         this._waveTimer = LEVEL.KING_WAVE_STAGGER_MS;
       }
@@ -544,18 +548,20 @@ class ZombieManager {
 
     // 1.6 v60: 中场僵尸波按节奏入场 — 与终局大波同模式但独立队列;
     //   首只经 MID_WAVE_WARN_MS 预警窗口后入场, 不影响常规生成与胜利判定
+    //   v102: 同终局大波改为 acquire 成功才出队（队首保留重试）
     if (this._midWaveQueue && this._midWaveQueue.length > 0) {
       this._midWaveTimer -= dt;
       if (this._midWaveTimer <= 0) {
-        const entry = this._midWaveQueue.shift();
+        const entry = this._midWaveQueue[0];
         const z = this.pool.acquire(createZombie(
           entry.type, entry.lane, this.spawner.baseSpeed, entry.hpMult
         ));
         if (z) {
+          this._midWaveQueue.shift();       // v102: 成功才出队
           this.zombies.push(z);
           this._dirtyLaneCache();   // v66: 车道缓存置脏
         } else {
-          console.warn('[ZombieManager] 中场波入场失败(pool 满), 丢弃 type=' + entry.type);
+          console.warn('[ZombieManager] 中场波入场失败(pool 满), 下一帧重试 type=' + entry.type);
         }
         this._midWaveTimer = LEVEL.MID_WAVE_STAGGER_MS;
       }
