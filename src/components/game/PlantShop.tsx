@@ -35,12 +35,12 @@ export default function PlantShop({ snap, onSelect, onShovel }: Props) {
               disabled={!affordable}
               aria-pressed={selected}
               aria-label={`${def.name}, 阳光 ${def.cost}`}
-              className={`wf-focus flex flex-col items-center justify-center min-w-[60px] sm:min-w-[64px] flex-1 rounded-xl px-1 py-1.5 snap-start transition-all ${
+              className={`wf-focus flex flex-col items-center justify-center min-w-[60px] sm:min-w-[64px] flex-1 rounded-xl px-1 py-1.5 snap-start transition-all border-2 ${
                 selected
-                  ? 'wf-glass-tile border-2 border-[#E91E63] bg-[#FDE0E6]/85 scale-[1.05] shadow-[0_6px_16px_rgba(233,30,99,0.25)]'
+                  ? 'wf-glass-tile border-[#E91E63] bg-[#FDE0E6]/85 scale-[1.05] shadow-[0_6px_16px_rgba(233,30,99,0.25)]'
                   : affordable
-                    ? 'wf-glass-tile'
-                    : 'border border-transparent bg-[#EFE8E0]/70 opacity-55 cursor-not-allowed'
+                    ? 'wf-glass-tile border-white/85'
+                    : 'border-transparent bg-[#EFE8E0]/70 opacity-55 cursor-not-allowed'
               }`}
             >
               {/* v92: 真实角色形象头像（drawPlantArt 同源渲染，替代通用 emoji） */}
@@ -57,10 +57,10 @@ export default function PlantShop({ snap, onSelect, onShovel }: Props) {
           onClick={onShovel}
           aria-pressed={snap.shovelSelected}
           aria-label="铲子工具, 铲除植物半价回收"
-          className={`wf-focus flex flex-col items-center justify-center min-w-[60px] sm:min-w-[64px] flex-1 rounded-xl px-1 py-1.5 snap-start transition-all ${
+          className={`wf-focus flex flex-col items-center justify-center min-w-[60px] sm:min-w-[64px] flex-1 rounded-xl px-1 py-1.5 snap-start transition-all border-2 ${
             snap.shovelSelected
-              ? 'wf-glass-tile border-2 border-[#E91E63] bg-[#FDE0E6]/85 scale-[1.05] shadow-[0_6px_16px_rgba(233,30,99,0.25)]'
-              : 'wf-glass-tile'
+              ? 'wf-glass-tile border-[#E91E63] bg-[#FDE0E6]/85 scale-[1.05] shadow-[0_6px_16px_rgba(233,30,99,0.25)]'
+              : 'wf-glass-tile border-white/85'
           }`}
         >
           <span className="text-xl leading-6" aria-hidden>⛏️</span>

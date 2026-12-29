@@ -83,10 +83,16 @@ export default function PvZGame() {
     const H = stage.clientHeight
     if (W < 10 || H < 10) return
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    canvas.width = Math.round(W * dpr)
-    canvas.height = Math.round(H * dpr)
-    canvas.style.width = `${W}px`
-    canvas.style.height = `${H}px`
+    // v112: 尺寸未变不重置 canvas —— 重置 width/height 会清空画布造成整屏闪烁
+    // （选中植物曾因卡片边框变宽撑高商店栏触发 ResizeObserver 而闪屏）
+    const nextW = Math.round(W * dpr)
+    const nextH = Math.round(H * dpr)
+    if (canvas.width !== nextW || canvas.height !== nextH) {
+      canvas.width = nextW
+      canvas.height = nextH
+      canvas.style.width = `${W}px`
+      canvas.style.height = `${H}px`
+    }
     const houseW = Math.max(64, Math.min(122, W * 0.14))
     const top = Math.max(8, H * 0.045)
     const fieldW = W - houseW - 8

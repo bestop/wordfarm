@@ -306,49 +306,76 @@ function buildBackground(engine: GameEngine, dpr: number) {
   // ---- 左侧小屋立面静态部分（门叶由 render 每帧动态绘制）----
   drawHouseFrame(ctx, left, top, height, cellH)
 
-  // ---- 尖桩篱笆（小屋上下向草坪延伸，框住农场）----
+  // ---- 奶油圆头篱笆（v112 与小屋饰边/毛绒风同色系：奶油桩 + 鼠尾草绿横梁 + 圆球柱头）----
   const picketRun = (y0: number, len: number) => {
-    const ph = Math.min(30, cellH * 0.26)
-    // 横梁 ×2
-    ctx.fillStyle = '#C79A6B'
-    roundRect(ctx, left - 4, y0 + ph * 0.28, len, 5, 2)
+    const ph = Math.min(27, cellH * 0.24)
+    // 地面柔影
+    ctx.fillStyle = 'rgba(80,120,60,0.18)'
+    ctx.beginPath()
+    ctx.ellipse(left + len / 2, y0 + ph + 3, len / 2, 4.5, 0, 0, Math.PI * 2)
     ctx.fill()
-    roundRect(ctx, left - 4, y0 + ph * 0.68, len, 5, 2)
+    // 横梁 ×2（鼠尾草绿，圆角）
+    ctx.fillStyle = '#A9C79B'
+    roundRect(ctx, left - 4, y0 + ph * 0.30, len, 5.5, 2.75)
     ctx.fill()
-    // 尖桩
-    for (let x = left - 2; x < left + len - 6; x += 17) {
-      const pw = 10
-      ctx.fillStyle = '#DDBB8A'
+    roundRect(ctx, left - 4, y0 + ph * 0.70, len, 5.5, 2.75)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'
+    roundRect(ctx, left - 4, y0 + ph * 0.30, len, 2, 1)
+    ctx.fill()
+    // 圆头桩（奶油色，与小屋转角立柱同色；间距放宽更透气）
+    for (let x = left + 2; x < left + len - 10; x += 21) {
+      const pw = 11
+      const grad = ctx.createLinearGradient(x, 0, x + pw, 0)
+      grad.addColorStop(0, '#FFF9EC')
+      grad.addColorStop(0.65, '#FBEED3')
+      grad.addColorStop(1, '#EDD6AE')
+      ctx.fillStyle = grad
       ctx.beginPath()
       ctx.moveTo(x, y0 + ph)
-      ctx.lineTo(x, y0 + 6)
-      ctx.lineTo(x + pw / 2, y0)
-      ctx.lineTo(x + pw, y0 + 6)
+      ctx.lineTo(x, y0 + pw / 2)
+      ctx.arc(x + pw / 2, y0 + pw / 2, pw / 2, Math.PI, 0)
       ctx.lineTo(x + pw, y0 + ph)
       ctx.closePath()
       ctx.fill()
-      ctx.strokeStyle = 'rgba(140,100,64,0.5)'
+      ctx.strokeStyle = 'rgba(190,155,105,0.45)'
       ctx.lineWidth = 1
       ctx.stroke()
-      ctx.fillStyle = 'rgba(255,255,255,0.28)'
-      ctx.fillRect(x + pw - 3, y0 + 7, 2, ph - 9)
+      // 桩身缝线（呼应毛绒缝线语言）
+      ctx.save()
+      ctx.strokeStyle = 'rgba(190,155,105,0.5)'
+      ctx.lineWidth = 1.1
+      ctx.setLineDash([3.5, 3.5])
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(x + pw / 2, y0 + 8)
+      ctx.lineTo(x + pw / 2, y0 + ph - 4)
+      ctx.stroke()
+      ctx.restore()
     }
-    // 篱笆脚草簇
-    ctx.strokeStyle = 'rgba(95,168,76,0.8)'
-    ctx.lineWidth = 1.8
-    ctx.lineCap = 'round'
-    for (let x = left + 4; x < left + len; x += 23) {
-      for (const dx of [-3, 0, 3]) {
-        ctx.beginPath()
-        ctx.moveTo(x, y0 + ph + 2)
-        ctx.quadraticCurveTo(x + dx * 0.6, y0 + ph - 3, x + dx, y0 + ph - 6)
-        ctx.stroke()
-      }
-    }
-    ctx.lineCap = 'butt'
+    // 末端立柱 + 圆球柱头（收尾不突兀）
+    const postX = left + len - 9
+    const postGrad = ctx.createLinearGradient(postX, 0, postX + 13, 0)
+    postGrad.addColorStop(0, '#FFF9EC')
+    postGrad.addColorStop(1, '#E8CEA4')
+    ctx.fillStyle = postGrad
+    roundRect(ctx, postX, y0 - 3, 13, ph + 3, 4)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(190,155,105,0.5)'
+    ctx.lineWidth = 1
+    roundRect(ctx, postX, y0 - 3, 13, ph + 3, 4)
+    ctx.stroke()
+    ctx.fillStyle = '#D95F4B'
+    ctx.beginPath()
+    ctx.arc(postX + 6.5, y0 - 6, 5.5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'
+    ctx.beginPath()
+    ctx.arc(postX + 4.5, y0 - 8, 1.8, 0, Math.PI * 2)
+    ctx.fill()
   }
   picketRun(top + 4, Math.min(cellW * 1.15, 190))
-  picketRun(top + height - Math.min(30, cellH * 0.26) - 4, Math.min(cellW * 1.15, 190))
+  picketRun(top + height - Math.min(27, cellH * 0.24) - 4, Math.min(cellW * 1.15, 190))
 
   // ---- 门前石板路（从木门踏入草坪）----
   const { gy: gateTopY, gateH: gateHH } = gateGeom(top, height, cellH)
