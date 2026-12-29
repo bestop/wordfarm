@@ -40,6 +40,7 @@
     "node_modules",
     "src/components/ui",
     "src/hooks",
-    "src/lib"
+    "src/lib",
+    "tailwind.config.ts"
   ]
 }
