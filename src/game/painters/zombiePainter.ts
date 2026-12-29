@@ -76,6 +76,10 @@ export function renderZombieToOffscreen(
 }
 
 function drawZombiePlush(ctx: Ctx2D, type: ZombieType, pose: 0 | 1, U: number) {
+  ctx.save()
+  ctx.translate(0, U * 1.05)
+  ctx.rotate((pose === 0 ? -1 : 1) * 0.022)
+  ctx.translate(0, -U * 1.05)
   const skin = SKIN[type]
   const suit = SUIT[type]
   const big = type === 'football' || type === 'king'
@@ -114,13 +118,24 @@ function drawZombiePlush(ctx: Ctx2D, type: ZombieType, pose: 0 | 1, U: number) {
   for (const s of [-1, 1]) {
     const lift = s === liftSide ? U * 0.07 : 0
     plushBall(ctx, s * U * spread, U * 0.86 - lift, U * 0.16, U * 0.24, pants)
-    plushBall(ctx, s * U * (spread + 0.03), U * 1.04 - lift, U * 0.19, U * 0.11, shoe)
+    plushBall(ctx, s * U * (spread + 0.04), U * 1.03 - lift, U * 0.22, U * 0.13, shoe)
+    stitchLine(ctx, s * U * (spread + 0.04) - U * 0.15, U * 1.09 - lift, s * U * (spread + 0.04) + U * 0.15, U * 1.09 - lift, 'rgba(240,220,195,0.75)', U * 0.035)
   }
 
   // 身体
   plushBall(ctx, 0, bodyCY, bodyW, U * 0.56, suit)
   stitchEllipse(ctx, 0, bodyCY, bodyW * 0.82, U * 0.45, suit.stitch, U * 0.042)
 
+  // 肚皮浅色毛毡贴片
+  if (type !== 'king' && type !== 'imp') {
+    ctx.save()
+    ctx.globalAlpha = 0.5
+    ctx.fillStyle = '#FFF6E3'
+    ctx.beginPath()
+    ctx.ellipse(0, bodyCY + U * 0.3, bodyW * 0.52, U * 0.24, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
   // 胸前细节
   if (type === 'bucket' || type === 'dancer') {
     // 衬衫 V + 领带/领结毛毡贴片
@@ -179,11 +194,14 @@ function drawZombiePlush(ctx: Ctx2D, type: ZombieType, pose: 0 | 1, U: number) {
     ctx.save()
     ctx.translate(armX, armY)
     ctx.rotate(s * (0.55 + swing))
-    plushBall(ctx, 0, U * 0.26, U * 0.17, U * 0.34, suit)
+    plushBall(ctx, 0, U * 0.24, U * 0.20, U * 0.33, suit)
     ctx.restore()
-    const hx = armX + Math.sin(s * (0.55 + swing)) * U * 0.46
-    const hy = armY + Math.cos(s * (0.55 + swing)) * U * 0.46
-    plushBall(ctx, hx, hy, U * 0.16, U * 0.15, skin)
+    const hx = armX + Math.sin(s * (0.55 + swing)) * U * 0.44
+    const hy = armY + Math.cos(s * (0.55 + swing)) * U * 0.44
+    // 袖口奶油圈（手臂与手衔接更自然）
+    plushBall(ctx, armX + Math.sin(s * (0.55 + swing)) * U * 0.36, armY + Math.cos(s * (0.55 + swing)) * U * 0.36,
+      U * 0.17, U * 0.15, { light: '#FFF9EC', mid: '#F3E4C0', dark: '#D8BE8E', stitch: 'rgba(190,160,110,0.6)' }, { fur: U * 0.04 })
+    plushBall(ctx, hx, hy, U * 0.17, U * 0.16, skin)
     // 手指缝线
     stitchLine(ctx, hx - U * 0.07, hy + U * 0.05, hx - U * 0.07, hy + U * 0.13, skin.stitch, U * 0.035)
     stitchLine(ctx, hx + U * 0.05, hy + U * 0.06, hx + U * 0.05, hy + U * 0.14, skin.stitch, U * 0.035)
@@ -197,12 +215,25 @@ function drawZombiePlush(ctx: Ctx2D, type: ZombieType, pose: 0 | 1, U: number) {
     }
   }
 
+  // 颈影（头与身体衔接）
+  ctx.save()
+  ctx.fillStyle = 'rgba(70,90,55,0.22)'
+  ctx.beginPath()
+  ctx.ellipse(0, headCY + headR * 0.92, headR * 0.62, U * 0.13, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
   // 头
   plushBall(ctx, 0, headCY, headR, headR * 0.96, skin)
   stitchEllipse(ctx, 0, headCY, headR * 0.84, headR * 0.8, skin.stitch, U * 0.042)
   // 耳朵
   plushBall(ctx, -headR * 1.0, headCY + U * 0.08, U * 0.13, U * 0.17, skin)
   plushBall(ctx, headR * 1.0, headCY + U * 0.08, U * 0.13, U * 0.17, skin)
+  feltBlush(ctx, -headR * 1.0, headCY + U * 0.08, U * 0.07, '255,170,185')
+  feltBlush(ctx, headR * 1.0, headCY + U * 0.08, U * 0.07, '255,170,185')
+  // 脸颊小补丁（玩偶缝补感，位置按类型错开）
+  if (type === 'bucket' || type === 'football') {
+    feltPatch(ctx, -headR * 0.66, headCY - U * 0.3, U * 0.2, U * 0.17, '#F2D8B8', 'rgba(170,135,90,0.8)', -0.3)
+  }
 
   // 头饰（在脸之前画帽檐下沿，脸之后补细节）
   drawHeadgear(ctx, type, U, headCY, headR)
@@ -229,6 +260,13 @@ function drawZombiePlush(ctx: Ctx2D, type: ZombieType, pose: 0 | 1, U: number) {
     feltTriangle(ctx, U * 0.06, headCY + U * 0.4, U * 0.2, headCY + U * 0.38, U * 0.13, headCY + U * 0.54, tooth)
   }
 
+  // 僵尸王毛毡胡须
+  if (type === 'king') {
+    const beard: PlushPalette = { light: '#FFFFFF', mid: '#EDE6DA', dark: '#C9BCA6', stitch: 'rgba(180,165,145,0.6)' }
+    plushBall(ctx, -U * 0.18, headCY + U * 0.5, U * 0.17, U * 0.15, beard)
+    plushBall(ctx, U * 0.18, headCY + U * 0.5, U * 0.17, U * 0.15, beard)
+    plushBall(ctx, 0, headCY + U * 0.58, U * 0.19, U * 0.17, beard)
+  }
   // 舞王手杖
   if (type === 'dancer') {
     const cx0 = U * 0.92
@@ -244,6 +282,7 @@ function drawZombiePlush(ctx: Ctx2D, type: ZombieType, pose: 0 | 1, U: number) {
     const gold: PlushPalette = { light: '#FFE9A3', mid: '#FFCB47', dark: '#C08A0D', stitch: 'rgba(180,135,40,0.6)' }
     plushBall(ctx, cx0, U * 0.04, U * 0.11, U * 0.11, gold, { fur: U * 0.03 })
   }
+  ctx.restore()
 }
 
 function drawHeadgear(ctx: Ctx2D, type: ZombieType, U: number, headCY: number, headR: number) {
@@ -322,17 +361,17 @@ function drawHeadgear(ctx: Ctx2D, type: ZombieType, U: number, headCY: number, h
     // 面罩（浅色缝线格栅，嘴前）
     ctx.save()
     ctx.strokeStyle = 'rgba(240,235,220,0.92)'
-    ctx.lineWidth = U * 0.055
+    ctx.lineWidth = U * 0.045
     ctx.lineCap = 'round'
     for (const dx of [-0.3, 0, 0.3]) {
       ctx.beginPath()
-      ctx.moveTo(dx * U, headCY + U * 0.3)
-      ctx.lineTo(dx * U, headCY + U * 0.62)
+      ctx.moveTo(dx * U, headCY + U * 0.38)
+      ctx.lineTo(dx * U, headCY + U * 0.66)
       ctx.stroke()
     }
     ctx.beginPath()
-    ctx.moveTo(-U * 0.42, headCY + U * 0.46)
-    ctx.lineTo(U * 0.42, headCY + U * 0.46)
+    ctx.moveTo(-U * 0.42, headCY + U * 0.52)
+    ctx.lineTo(U * 0.42, headCY + U * 0.52)
     ctx.stroke()
     ctx.restore()
   } else if (type === 'dancer') {

@@ -686,9 +686,11 @@ function drawGateLeaf(ctx: Ctx2D, engine: GameEngine, t: number) {
   const fw = Math.max(30, left - 10)
   const fx = 4
   const { gateH, gy, gEnd } = gateGeom(top, height, cellH)
-  const woodB = '#B98A5C'
-  const woodDark = '#8A6244'
-  const woodDeep = '#6F4E37'
+  const woodB = '#EFD9AC'
+  const woodDark = '#B98F5F'
+  const woodDeep = '#8A6B48'
+  const sage = '#8FB573'
+  const sageDark = '#6E9457'
   const gxx = fx + 1
   const gww = fw - 2
   const tilt = gateH * 0.1 // 右缘（近僵尸侧）离相机更近 → 上下各外扩 tilt
@@ -732,13 +734,13 @@ function drawGateLeaf(ctx: Ctx2D, engine: GameEngine, t: number) {
   ctx.fill()
   // 门叶（梯形填充，上亮下暗，受光与场景太阳一致）
   const gGrad = ctx.createLinearGradient(0, gy, 0, gEnd + tilt)
-  gGrad.addColorStop(0, '#DCB584')
+  gGrad.addColorStop(0, '#FBF0D2')
   gGrad.addColorStop(1, woodB)
   ctx.fillStyle = gGrad
   quadUV(0, 0, 1, 1)
   ctx.fill()
   // 门芯凹槽底
-  ctx.fillStyle = 'rgba(111,78,55,0.14)'
+  ctx.fillStyle = 'rgba(160,125,80,0.12)'
   quadUV(0.035, 0.035, 0.965, 0.965)
   ctx.fill()
   // 竖板门芯（与篱笆板条同向，经典农场门）
@@ -748,21 +750,38 @@ function drawGateLeaf(ctx: Ctx2D, engine: GameEngine, t: number) {
   const pu = (1 - (pn - 1) * gu) / pn
   for (let i = 0; i < pn; i++) {
     const u0 = i * (pu + gu)
-    ctx.fillStyle = i % 2 === 0 ? '#CB9F72' : woodB
+    ctx.fillStyle = i % 2 === 0 ? '#F7E7C2' : woodB
     quadUV(u0, 0.05, u0 + pu, 0.95)
     ctx.fill()
   }
-  // X 斜撑（端点按梯形插值）
-  ctx.strokeStyle = woodDark
-  ctx.lineWidth = Math.max(3.5, gww * 0.085)
+  // Z 形撑（鼠尾草绿，与篱笆横梁同色：上下横梁 + 单斜撑）
+  ctx.strokeStyle = sage
+  ctx.lineWidth = Math.max(5, gww * 0.11)
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   ctx.beginPath()
-  ctx.moveTo(GX(0.2), gTop(0.2) + gH(0.2) * 0.17)
-  ctx.lineTo(GX(0.8), gTop(0.8) + gH(0.8) * 0.83)
-  ctx.moveTo(GX(0.8), gTop(0.8) + gH(0.8) * 0.17)
-  ctx.lineTo(GX(0.2), gTop(0.2) + gH(0.2) * 0.83)
+  ctx.moveTo(GX(0.1), gTop(0.1) + gH(0.1) * 0.15)
+  ctx.lineTo(GX(0.9), gTop(0.9) + gH(0.9) * 0.15)
+  ctx.moveTo(GX(0.88), gTop(0.88) + gH(0.88) * 0.17)
+  ctx.lineTo(GX(0.12), gTop(0.12) + gH(0.12) * 0.83)
+  ctx.moveTo(GX(0.1), gTop(0.1) + gH(0.1) * 0.85)
+  ctx.lineTo(GX(0.9), gTop(0.9) + gH(0.9) * 0.85)
   ctx.stroke()
+  // 横梁高光 + 缝线（毛绒语言）
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)'
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.moveTo(GX(0.12), gTop(0.12) + gH(0.12) * 0.15 - 2.5)
+  ctx.lineTo(GX(0.88), gTop(0.88) + gH(0.88) * 0.15 - 2.5)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(90,125,70,0.55)'
+  ctx.lineWidth = 1.2
+  ctx.setLineDash([4, 4])
+  ctx.beginPath()
+  ctx.moveTo(GX(0.12), gTop(0.12) + gH(0.12) * 0.85)
+  ctx.lineTo(GX(0.88), gTop(0.88) + gH(0.88) * 0.85)
+  ctx.stroke()
+  ctx.setLineDash([])
   ctx.lineCap = 'butt'
   // 门框描边
   ctx.strokeStyle = woodDark
@@ -777,7 +796,7 @@ function drawGateLeaf(ctx: Ctx2D, engine: GameEngine, t: number) {
   ctx.lineTo(GX(1) - 1.5, gBot(1) - 4)
   ctx.stroke()
   // 木纹（每块竖板一道波浪纹）
-  ctx.strokeStyle = 'rgba(140,100,64,0.35)'
+  ctx.strokeStyle = 'rgba(175,140,95,0.28)'
   ctx.lineWidth = 1.1
   for (let i = 0; i < pn; i++) {
     const u = (i + 0.5) * (pu + gu)
@@ -793,10 +812,10 @@ function drawGateLeaf(ctx: Ctx2D, engine: GameEngine, t: number) {
   // 铁艺合页带（深色金属 + 铆钉，左侧门轴探出）
   for (const hy of [0.16, 0.75]) {
     const y0 = gy + gateH * hy
-    ctx.fillStyle = '#4A3A30'
+    ctx.fillStyle = sageDark
     roundRect(ctx, gxx - 7.5, y0, gww * 0.34, gateH * 0.075, 3)
     ctx.fill()
-    ctx.fillStyle = '#C9B8A3'
+    ctx.fillStyle = '#F3E4C0'
     for (const rx of [0.02, 0.14, 0.26]) {
       ctx.beginPath()
       ctx.arc(gxx + gww * rx, y0 + gateH * 0.037, 2, 0, Math.PI * 2)
@@ -804,7 +823,7 @@ function drawGateLeaf(ctx: Ctx2D, engine: GameEngine, t: number) {
     }
   }
   // 门闩 + 金色把手（全在右缘 = 朝向僵尸来向的操作面）
-  ctx.fillStyle = woodDeep
+  ctx.fillStyle = sageDark
   quadUV(0.9, 0.38, 0.955, 0.64)
   ctx.fill()
   // 圆环把手（金环垂挂）
@@ -824,13 +843,23 @@ function drawGateLeaf(ctx: Ctx2D, engine: GameEngine, t: number) {
   ctx.beginPath()
   ctx.arc(ringX, ringY + 2, 6.5, Math.PI * 1.05, Math.PI * 1.55)
   ctx.stroke()
-  // 门上部小爱心（X 斜撑上三角留白处，白色光晕衬底更醒目）
-  const heartX = GX(0.5)
-  const heartY = gTop(0.5) + gH(0.5) * 0.27
-  ctx.fillStyle = 'rgba(255,255,255,0.92)'
-  heart(ctx, heartX, heartY + 1, 8)
-  ctx.fillStyle = '#F6A5B8'
-  heart(ctx, heartX, heartY, 6.5)
+  // 毛毡爱心补丁（Z 撑上三角留白处：粉心 + 虚线缝边，呼应毛绒角色）
+  const heartX = GX(0.42)
+  const heartY = gTop(0.42) + gH(0.42) * 0.32
+  ctx.fillStyle = '#F28BA8'
+  heart(ctx, heartX, heartY, 13)
+  ctx.save()
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)'
+  ctx.lineWidth = 1.4
+  ctx.setLineDash([3, 2.6])
+  ctx.lineCap = 'round'
+  heart(ctx, heartX, heartY, 10)
+  ctx.stroke()
+  ctx.restore()
+  ctx.fillStyle = 'rgba(255,255,255,0.5)'
+  ctx.beginPath()
+  ctx.ellipse(heartX - 3.4, heartY - 3.6, 2.6, 1.7, -0.5, 0, Math.PI * 2)
+  ctx.fill()
 
   // ---- 裂纹（深缝 + 亮芯，随剩余防线递减）----
   const crackCount = engine.defenseLines >= 3 ? 0 : engine.defenseLines === 2 ? 1 : 3
