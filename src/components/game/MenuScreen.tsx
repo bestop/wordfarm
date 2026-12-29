@@ -12,6 +12,8 @@ import {
   getWordStatsSummaryCached, subscribeWordStats, type WordStatsSummary,
 } from '@/game/wordStats'
 import ParentReport from './ParentReport'
+import PlantAvatar from './PlantAvatar'
+import PlushIcon, { type PlushIconName } from './PlushIcon'
 
 const EMPTY_WORD_STATS: WordStatsSummary = { tracked: 0, due: 0, mastered: 0 }
 
@@ -24,13 +26,13 @@ interface Props {
   onToggleSound: () => void
 }
 
-const DIFF_ICONS: Record<CoreDifficultyKey, string> = {
-  primary: '🌱',
-  junior: '🌿',
-  senior: '🌳',
-  ket: '🎓',
-  pet: '🎩',
-  custom: '📦',
+const DIFF_ICONS: Record<CoreDifficultyKey, PlushIconName> = {
+  primary: 'sprout',
+  junior: 'leaf',
+  senior: 'tree',
+  ket: 'grad',
+  pet: 'tophat',
+  custom: 'box',
 }
 
 // v89: 难度卡图标果冻底衬色（与选中卡绿色区分，未选中也能快速识别）
@@ -165,41 +167,49 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
       <div className="relative z-10 w-full flex flex-col items-center">
         {/* 顶部品牌区 */}
         <header className="wf-rise text-center mb-6 select-none">
-          <div
-            className="wf-jelly wf-glass wf-focus mx-auto w-20 h-20 rounded-full flex items-center justify-center mb-3 animate-[wfFloat_6s_ease-in-out_infinite] ring-2 ring-white/90"
-            style={{ boxShadow: '0 10px 24px rgba(93,64,55,0.14), inset 0 2px 0 rgba(255,255,255,0.95), inset 0 -6px 12px rgba(246,184,198,0.28)' }}
-            aria-hidden
-          >
-            <span className="text-5xl drop-shadow-sm">🌻</span>
+          {/* 毛绒吉祥物三人组：射手 + 向日葵（C 位）+ 坚果 */}
+          <div className="relative mx-auto w-fit flex items-end justify-center mb-2" aria-hidden>
+            <div className="animate-[wfFloatSlow_7s_ease-in-out_infinite] -mr-3 mb-1 rotate-[-6deg]">
+              <PlantAvatar type="shooter" size={64} className="rounded-full ring-2 ring-white/90 shadow-[0_8px_20px_rgba(93,64,55,0.16)]" />
+            </div>
+            <div className="animate-[wfFloat_6s_ease-in-out_infinite] z-10">
+              <PlantAvatar type="sunflower" size={96} className="rounded-full ring-[3px] ring-white/95 shadow-[0_14px_32px_rgba(93,64,55,0.2)]" />
+            </div>
+            <div className="animate-[wfFloatSlow_8s_ease-in-out_infinite] -ml-3 mb-1 rotate-[6deg]">
+              <PlantAvatar type="wall" size={64} className="rounded-full ring-2 ring-white/90 shadow-[0_8px_20px_rgba(93,64,55,0.16)]" />
+            </div>
           </div>
-          <h1 className="wf-plaque-title text-4xl font-black tracking-[0.08em]">单词农场</h1>
-          <p className="mt-2.5 text-[#8D6E63] text-sm sm:text-base">
-            萌系塔防 × 背单词 · 答题积攒阳光，种植物守住农场篱笆门！
+          <div className="wf-stitch inline-block rounded-full bg-[#FFF9EC]/85 px-8 py-2 shadow-[0_8px_24px_rgba(93,64,55,0.12),inset_0_2px_0_rgba(255,255,255,0.95)] ring-1 ring-white/90">
+            <h1 className="wf-plaque-title text-4xl sm:text-5xl font-black tracking-[0.1em]">单词农场</h1>
+          </div>
+          <p className="mt-3 text-[#8D6E63] text-sm sm:text-base">
+            毛绒塔防 × 背单词 · 答题积攒阳光，种植物守住农场篱笆门！
           </p>
         </header>
 
         {/* 数据概览 */}
         <div className="wf-rise flex flex-wrap items-center justify-center gap-2 mb-6" style={RISE(1)}>
-          <span className="wf-glass-chip wf-focus px-3.5 py-1.5 rounded-full text-[#5D4037] text-sm font-semibold">
-            🏆 最高分 {userData.highestScore.toLocaleString()}
+          <span className="wf-glass-chip wf-focus inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[#5D4037] text-sm font-semibold">
+            <PlushIcon name="trophy" size={22} /> 最高分 {userData.highestScore.toLocaleString()}
           </span>
-          <span className="wf-glass-chip wf-focus px-3.5 py-1.5 rounded-full text-[#5D4037] text-sm font-semibold">
-            🎮 已玩 {userData.totalGames} 局
+          <span className="wf-glass-chip wf-focus inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[#5D4037] text-sm font-semibold">
+            <PlushIcon name="gamepad" size={24} /> 已玩 {userData.totalGames} 局
           </span>
-          <span className="wf-glass-chip wf-focus px-3.5 py-1.5 rounded-full text-[#5D4037] text-sm font-semibold">
-            📖 词库 {WORD_BANK_STATS.total} 词 · 教材 {WORD_BANK_STATS.textbookBanks} 档
+          <span className="wf-glass-chip wf-focus inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[#5D4037] text-sm font-semibold">
+            <PlushIcon name="book" size={22} /> 词库 {WORD_BANK_STATS.total} 词 · 教材 {WORD_BANK_STATS.textbookBanks} 档
           </span>
           {dueReview > 0 && (
-            <span className="wf-glass-chip wf-focus px-3.5 py-1.5 rounded-full bg-[#FFF3C4]/80 text-[#8D6E00] text-sm font-semibold">
-              🔁 待复习 {dueReview} 词
+            <span className="wf-glass-chip wf-focus inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFF3C4]/80 text-[#8D6E00] text-sm font-semibold">
+              <PlushIcon name="review" size={22} /> 待复习 {dueReview} 词
             </span>
           )}
           <button
             onClick={onToggleSound}
-            className="wf-glass-chip wf-focus px-3.5 py-1.5 rounded-full text-[#5D4037] text-sm font-semibold hover:bg-white/85 transition-colors"
+            className="wf-glass-chip wf-focus inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[#5D4037] text-sm font-semibold hover:bg-white/85 transition-colors"
             aria-label={userData.soundEnabled ? '关闭音效' : '开启音效'}
           >
-            {userData.soundEnabled ? '🔊 音效开' : '🔇 音效关'}
+            <PlushIcon name={userData.soundEnabled ? 'sound' : 'mute'} size={22} />
+            {userData.soundEnabled ? '音效开' : '音效关'}
           </button>
         </div>
 
@@ -215,7 +225,7 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
                 key={key}
                 onClick={() => handleSelect(key)}
                 aria-pressed={isSelected}
-                className={`wf-focus group relative rounded-2xl p-4 text-left hover:-translate-y-1 transition-all duration-200 ${
+                className={`wf-focus wf-stitch group relative rounded-3xl p-4 text-left hover:-translate-y-1 transition-all duration-200 ${
                   isSelected
                     ? 'border-2 border-[#3F8F35] bg-gradient-to-br from-[#8FD27A]/95 to-[#57AA4A]/95 -translate-y-1 ring-2 ring-[#8FD27A]/60 ring-offset-1 ring-offset-transparent shadow-[0_14px_30px_rgba(79,155,63,0.3)]'
                     : locked
@@ -227,22 +237,22 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
                 {isSelected && (
                   <span
                     aria-hidden
-                    className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-white flex items-center justify-center text-[11px] text-[#3F8F35] font-black shadow-[0_2px_6px_rgba(79,155,63,0.4)] ring-1 ring-[#8FD27A]"
+                    className="absolute -top-2.5 -right-2.5 z-10 drop-shadow-[0_3px_6px_rgba(79,155,63,0.45)]"
                   >
-                    ✓
+                    <PlushIcon name="check" size={28} />
                   </span>
                 )}
                 <div className="flex items-center gap-2.5 mb-1.5">
                   <span
                     aria-hidden
-                    className="wf-icon-jelly w-10 h-10 text-xl shrink-0"
+                    className="wf-icon-jelly w-12 h-12 shrink-0"
                     style={{
                       background: isSelected
-                        ? 'linear-gradient(160deg, rgba(255,255,255,0.42), rgba(255,255,255,0.16))'
+                        ? 'linear-gradient(160deg, rgba(255,255,255,0.5), rgba(255,255,255,0.2))'
                         : `linear-gradient(160deg, ${DIFF_ICON_BG[key]}F2, ${DIFF_ICON_BG[key]}C9)`,
                     }}
                   >
-                    {DIFF_ICONS[key]}
+                    <PlushIcon name={DIFF_ICONS[key]} size={38} />
                   </span>
                   <span className={`font-bold ${isSelected ? 'text-white' : 'text-[#5D4037]'}`}>
                     {cfg.name}
@@ -251,12 +261,13 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
                 <p className={`text-xs leading-5 ${isSelected ? 'text-white/95' : 'text-[#8D6E63]'}`}>
                   {key === 'custom'
                     ? packInfo
-                      ? `📚 ${packInfo.name} · ${packInfo.count} 词`
+                      ? `${packInfo.name} · ${packInfo.count} 词`
                       : '点击导入词库文件 (JSON)'
                     : cfg.desc}
                 </p>
-                <p className={`mt-1.5 text-[11px] ${isSelected ? 'text-white/80' : 'text-[#B08080]'}`}>
-                  ⏱ 单题 {cfg.questionTimeLimit / 1000}s · 🧟 间隔 {cfg.spawnInterval / 1000}s
+                <p className={`mt-1.5 flex items-center gap-1 text-[11px] ${isSelected ? 'text-white/85' : 'text-[#B08080]'}`}>
+                  <PlushIcon name="clock" size={16} /> 单题 {cfg.questionTimeLimit / 1000}s
+                  <PlushIcon name="zombie" size={17} className="ml-1.5" /> 间隔 {cfg.spawnInterval / 1000}s
                 </p>
               </button>
             )
@@ -269,7 +280,7 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
             ② 教材词库
             <span className="ml-2 text-xs font-medium text-[#8D6E63]">选教材词库替换题库，按年级难度开局</span>
           </h2>
-          <div className="wf-glass rounded-2xl p-4 space-y-3">
+          <div className="wf-glass wf-stitch rounded-3xl p-4 space-y-3">
             <div className="flex flex-wrap gap-2" role="group" aria-label="选择版本">
               {TEXTBOOK_EDITIONS.map((ed) => (
                 <button
@@ -279,7 +290,7 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
                   className={`${chipCls(dictFilter.ed === ed.key)} hover:-translate-y-0.5`}
                   style={dictFilter.ed === ed.key ? { background: ed.color } : undefined}
                 >
-                  {dictFilter.ed === ed.key ? '🍃 ' : ''}{ed.name}
+                  {ed.name}
                 </button>
               ))}
             </div>
@@ -329,7 +340,7 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
                   className="shrink-0 px-3 py-1 rounded-full bg-[#E8F5E9] text-[#2E7D32] text-sm font-bold ring-1 ring-[#A5D6A7]"
                   aria-live="polite"
                 >
-                  ✓ 已选中
+已选中
                 </span>
               ) : (
                 <button
@@ -361,19 +372,22 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
           <button
             onClick={handleStartClick}
             disabled={starting}
-            className="wf-shine wf-focus w-full py-4 rounded-full text-white text-lg font-black tracking-[0.25em] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:scale-[0.99] disabled:opacity-70 disabled:pointer-events-none"
+            className="wf-shine wf-focus wf-stitch wf-stitch-light relative w-full py-4 rounded-full text-white text-lg font-black tracking-[0.25em] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:scale-[0.99] disabled:opacity-70 disabled:pointer-events-none"
             style={{
               background: 'linear-gradient(180deg, #9BDF7F 0%, #6FCF5E 50%, #4EA944 100%)',
               boxShadow:
                 '0 6px 0 #35742C, 0 16px 32px rgba(79,155,63,0.35), inset 0 2px 0 rgba(255,255,255,0.6), inset 0 -2px 6px rgba(53,116,44,0.25)',
             }}
           >
-            {starting ? '加载词库中…' : '开始游戏'}
+            <span className="inline-flex items-center justify-center gap-2.5">
+              <PlushIcon name="sun" size={30} />
+              {starting ? '加载词库中…' : '开始游戏'}
+            </span>
           </button>
           <p className="text-xs text-[#8D6E63]" aria-live="polite">
             {selMeta
-              ? `当前词库：${selMeta.name} · ⏱ 单题 ${DIFFICULTY_CONFIG[selected].questionTimeLimit / 1000}s · 🧟 间隔 ${DIFFICULTY_CONFIG[selected].spawnInterval / 1000}s`
-              : `当前难度：${DIFFICULTY_CONFIG[selected].name} · ⏱ 单题 ${DIFFICULTY_CONFIG[selected].questionTimeLimit / 1000}s · 🧟 间隔 ${DIFFICULTY_CONFIG[selected].spawnInterval / 1000}s`}
+              ? `当前词库：${selMeta.name} · 单题 ${DIFFICULTY_CONFIG[selected].questionTimeLimit / 1000}s · 僵尸间隔 ${DIFFICULTY_CONFIG[selected].spawnInterval / 1000}s`
+              : `当前难度：${DIFFICULTY_CONFIG[selected].name} · 单题 ${DIFFICULTY_CONFIG[selected].questionTimeLimit / 1000}s · 僵尸间隔 ${DIFFICULTY_CONFIG[selected].spawnInterval / 1000}s`}
           </p>
         </div>
 
@@ -420,23 +434,23 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
             onClick={() => setShowHelp(true)}
             aria-haspopup="dialog"
             aria-expanded={showHelp}
-            className="wf-jelly wf-glass-btn wf-focus px-7 py-3 rounded-full text-[#3E7D33] font-bold text-sm"
+            className="wf-jelly wf-glass-btn wf-focus inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-[#3E7D33] font-bold text-sm"
           >
-            🕹 如何玩
+            <PlushIcon name="joystick" size={28} /> 如何玩
           </button>
           <button
             onClick={onOpenRewards}
-            className="wf-jelly wf-glass-btn wf-focus px-7 py-3 rounded-full text-[#D4566F] font-bold text-sm"
+            className="wf-jelly wf-glass-btn wf-focus inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-[#D4566F] font-bold text-sm"
           >
-            🎁 亲子奖励中心
+            <PlushIcon name="gift" size={28} /> 亲子奖励中心
           </button>
           <button
             onClick={() => setShowReport(true)}
             aria-haspopup="dialog"
             aria-expanded={showReport}
-            className="wf-jelly wf-glass-btn wf-focus px-7 py-3 rounded-full text-[#1565C0] font-bold text-sm"
+            className="wf-jelly wf-glass-btn wf-focus inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-[#1565C0] font-bold text-sm"
           >
-            📊 学习报告
+            <PlushIcon name="chart" size={28} /> 学习报告
           </button>
         </div>
       </div>
@@ -460,7 +474,7 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-black text-[#5D4037]">🕹 如何玩</h2>
+              <h2 className="flex items-center gap-2 text-xl font-black text-[#5D4037]"><PlushIcon name="joystick" size={34} /> 如何玩</h2>
               <button
                 ref={helpCloseRef}
                 onClick={() => setShowHelp(false)}
@@ -472,19 +486,19 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
             </div>
             <div className="space-y-3 text-sm text-[#5D4037] leading-6">
               <section className="wf-glass rounded-2xl p-3.5">
-                <p className="font-bold mb-1">🎯 游戏目标</p>
+                <p className="flex items-center gap-1.5 font-bold mb-1"><PlushIcon name="target" size={24} /> 游戏目标</p>
                 <p>守住农场篱笆门，闯过全部 10 关。僵尸共 10 波、越往后越强；第 10 关僵尸王携护卫队压境，清完全场即胜利。防线共 3 道，全破则失败。</p>
               </section>
               <section className="wf-glass rounded-2xl p-3.5">
-                <p className="font-bold mb-1">☀️ 答题得阳光</p>
+                <p className="flex items-center gap-1.5 font-bold mb-1"><PlushIcon name="sun" size={24} /> 答题得阳光</p>
                 <p>底部答题面板持续出题（英译中 / 中译英 / 选音标 / 字母块拼写），答对可得 <b>阳光 +30</b> 与分数，连击越高倍率越大（最高 ×3）。</p>
               </section>
               <section className="wf-glass rounded-2xl p-3.5">
-                <p className="font-bold mb-1">🌱 种植防御</p>
+                <p className="flex items-center gap-1.5 font-bold mb-1"><PlushIcon name="sprout" size={24} /> 种植防御</p>
                 <p>用阳光在下方商店点选植物，再点击草地格子种下：向日葵产阳光、豌豆射手打僵尸、坚果挡路、寒冰射手减速、樱桃炸弹范围爆炸、食人花一口吞。</p>
               </section>
               <section className="wf-glass rounded-2xl p-3.5">
-                <p className="font-bold mb-1">💝 温和惩罚（儿童向）</p>
+                <p className="flex items-center gap-1.5 font-bold mb-1"><PlushIcon name="heart" size={24} /> 温和惩罚（儿童向）</p>
                 <p className="text-xs text-[#8D6E63]">答错前 1 次只清连击不加速；超时自动换题不扣分。</p>
               </section>
             </div>

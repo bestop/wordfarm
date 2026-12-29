@@ -352,6 +352,22 @@
     filter: drop-shadow(0 2px 0 rgba(255, 255, 255, 0.92)) drop-shadow(0 7px 16px rgba(246, 184, 198, 0.5));
   }
 
+  /* v114: 毛绒缝线卡片——内侧虚线缝边，呼应角色缝线语言 */
+  .wf-stitch {
+    position: relative;
+  }
+  .wf-stitch::after {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border: 1.5px dashed rgba(160, 125, 80, 0.35);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .wf-stitch-light::after {
+    border-color: rgba(255, 255, 255, 0.55);
+  }
+
   /* v89: 果冻图标底衬——难度卡/入口按钮 emoji 的彩色圆底 */
   .wf-icon-jelly {
     display: inline-flex;
