@@ -36,7 +36,8 @@ bun run dev        # 开发服务器 http://localhost:3000
 生产构建：
 
 ```bash
-bun run build      # Next.js standalone 构建
+bun run build
+bun test        # 单元测试（tests/，bun:test）      # Next.js standalone 构建
 bun run start      # 启动生产服务器
 ```
 

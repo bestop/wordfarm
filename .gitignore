@@ -46,7 +46,6 @@ local-*
 *.log
 dev.log
 dev.out.log
-test
 prompt
 
 server.log
@@ -60,7 +59,6 @@ server.log
 /download/
 /agent-ctx/
 /mini-services/
-/tests/
 /examples/
 /Caddyfile
 /worklog.md
