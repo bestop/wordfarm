@@ -13,6 +13,7 @@ import type { EnginePlant, EngineZombie, GameEngine, SunOrb } from './engine'
 import { Pen, starShape, type Ctx2D } from './painters/tokens'
 import { renderZombieToOffscreen, type ZombieSprite } from './painters/zombiePainter'
 import { drawPlantArt, drawCuteFace } from './painters/plantPainter'
+import { plushBall, stitchEllipse, plushSeed } from './painters/plush'
 
 // ============ 马卡龙色板 ============
 const C = {
@@ -876,10 +877,42 @@ function roundRect(ctx: Ctx2D, x: number, y: number, w: number, h: number, r: nu
   ctx.closePath()
 }
 
-// ============ 植物绘制（plantPainter 精细萌绘 + 摇摆 + 受击闪烁） ============
+// ============ 植物绘制（v110 毛绒精灵缓存 + 摇摆挤压 + 受击闪烁） ============
 const plantPen = new Pen()
+const PLANT_SPRITE_R = 90
+const PLANT_SPRITE_SIZE = PLANT_SPRITE_R * 3.6
+const plantSpriteCache = new Map<string, OffscreenCanvas | HTMLCanvasElement>()
 
-function drawPlant(ctx: Ctx2D, p: EnginePlant, x: number, y: number, cellR: number, t: number) {
+function getPlantSprite(p: EnginePlant, dpr: number) {
+  const hpBucket = p.health < p.maxHealth ? Math.round((p.health / Math.max(1, p.maxHealth)) * 10) : 10
+  const variant = p.type === 'chomper' ? p.chomperState : p.type === 'cherry' ? (p.fuseTimer > 0 ? 'fuse' : 'idle') : 'idle'
+  const key = `${p.type}-${variant}-${hpBucket}@${Math.max(1, Math.round(dpr * 2))}`
+  const hit = plantSpriteCache.get(key)
+  if (hit) return hit
+  const ss = Math.max(0.5, dpr) * 2
+  const cv = makeCanvas(Math.ceil(PLANT_SPRITE_SIZE * ss), Math.ceil(PLANT_SPRITE_SIZE * ss))
+  const c = cv.getContext('2d') as Ctx2D | null
+  if (!c) return null
+  c.scale(ss, ss)
+  c.translate(PLANT_SPRITE_SIZE / 2, PLANT_SPRITE_SIZE * 0.56)
+  try {
+    drawPlantArt(c, plantPen, {
+      type: p.type,
+      color: PLANT_TYPES[p.type].color,
+      wobble: 0,
+      t: 0,
+      health: p.health,
+      maxHealth: p.maxHealth,
+      fuseTimer: p.fuseTimer,
+      chomperState: p.chomperState,
+      stateTimer: p.stateTimer,
+    }, PLANT_SPRITE_R)
+  } catch { /* 逐实体隔离 */ }
+  plantSpriteCache.set(key, cv)
+  return cv
+}
+
+function drawPlant(ctx: Ctx2D, p: EnginePlant, x: number, y: number, cellR: number, t: number, dpr: number) {
   ctx.save()
   // 向日葵暖辉（呼吸脉动）
   if (p.type === 'sunflower') {
@@ -911,21 +944,22 @@ function drawPlant(ctx: Ctx2D, p: EnginePlant, x: number, y: number, cellR: numb
   if (p.hitFlash > 0) {
     ctx.globalAlpha = 0.5 + 0.5 * Math.sin(p.hitFlash / 20)
   }
-  // 以植物中心为原点绘制
-  ctx.translate(x, y)
-  try {
-    drawPlantArt(ctx, plantPen, {
-      type: p.type,
-      color: PLANT_TYPES[p.type].color,
-      wobble: p.wobble,
-      t,
-      health: p.health,
-      maxHealth: p.maxHealth,
-      fuseTimer: p.fuseTimer,
-      chomperState: p.chomperState,
-      stateTimer: p.stateTimer,
-    }, cellR)
-  } catch { /* 逐实体隔离 */ }
+  // 毛绒精灵贴图（樱桃引信时额外震动）
+  if (p.type === 'cherry' && p.fuseTimer > 0) {
+    const shake = (1 - Math.max(0, Math.min(1, p.fuseTimer / 2000))) * cellR * 0.05
+    ctx.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2)
+  }
+  const spr = getPlantSprite(p, dpr)
+  if (spr) {
+    const drawSize = (PLANT_SPRITE_SIZE / PLANT_SPRITE_R) * cellR
+    ctx.drawImage(
+      spr as CanvasImageSource,
+      x - drawSize / 2,
+      y - drawSize * 0.56,
+      drawSize,
+      drawSize,
+    )
+  }
   ctx.restore()
 }
 
@@ -1292,7 +1326,7 @@ export function render(ctx: CanvasRenderingContext2D, engine: GameEngine, dpr: n
       const pos = plantPos(engine, p)
       if (!pos) continue
       try {
-        drawPlant(ctx, p, pos.x, pos.y, cellR, t)
+        drawPlant(ctx, p, pos.x, pos.y, cellR, t, dpr)
       } catch { /* 逐实体隔离 */ }
     }
 
@@ -1315,14 +1349,17 @@ export function render(ctx: CanvasRenderingContext2D, engine: GameEngine, dpr: n
         halo.addColorStop(1, 'rgba(255,255,255,0)')
         ctx.fillStyle = halo
         ctx.fillRect(pr.x - pr.radius * 2.1, pr.y - pr.radius * 2.1, pr.radius * 4.2, pr.radius * 4.2)
-        const grad = ctx.createRadialGradient(pr.x - pr.radius * 0.3, pr.y - pr.radius * 0.3, 1, pr.x, pr.y, pr.radius)
-        grad.addColorStop(0, '#FFFFFF')
-        grad.addColorStop(0.35, pr.color)
-        grad.addColorStop(1, pr.kind === 'ice' ? '#4DD0E1' : pr.kind === 'fire' ? '#F4511E' : '#7CB342')
-        ctx.fillStyle = grad
-        ctx.beginPath()
-        ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2)
-        ctx.fill()
+        plushSeed(9900 + pr.id)
+        plushBall(ctx, pr.x, pr.y, pr.radius * 1.08, pr.radius,
+          pr.kind === 'ice'
+            ? { light: '#EAFBFF', mid: '#8ADCF2', dark: '#3E9AB8', stitch: 'rgba(70,150,185,0.6)' }
+            : pr.kind === 'fire'
+              ? { light: '#FFD9A3', mid: '#F58A3C', dark: '#C94A1A', stitch: 'rgba(180,85,35,0.6)' }
+              : { light: '#D2F2A8', mid: '#7ED957', dark: '#4C9A34', stitch: 'rgba(62,120,40,0.6)' },
+          { fur: pr.radius * 0.22 })
+        stitchEllipse(ctx, pr.x, pr.y, pr.radius * 0.8, pr.radius * 0.72,
+          pr.kind === 'ice' ? 'rgba(70,150,185,0.55)' : pr.kind === 'fire' ? 'rgba(180,85,35,0.55)' : 'rgba(62,120,40,0.55)',
+          Math.max(1, pr.radius * 0.09))
         if (pr.kind === 'ice') {
           ctx.strokeStyle = 'rgba(255,255,255,0.9)'
           ctx.lineWidth = 1.2
@@ -1440,26 +1477,34 @@ function drawSun(ctx: Ctx2D, s: SunOrb, engine: GameEngine, t: number) {
     y = s.fromY + (ty - s.fromY) * progress
     scale = 1 - progress * 0.6
   }
-  const r = 16 * scale
+  const r = 17 * scale
   ctx.save()
-  // 光芒
-  ctx.fillStyle = '#FFD54F'
+  ctx.translate(x, y)
+  ctx.rotate(Math.sin(t * 0.002 + s.id) * 0.08)
+  // 暖辉
+  const glow = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 2.2)
+  glow.addColorStop(0, 'rgba(255,230,140,0.55)')
+  glow.addColorStop(1, 'rgba(255,230,140,0)')
+  ctx.fillStyle = glow
+  ctx.fillRect(-r * 2.2, -r * 2.2, r * 4.4, r * 4.4)
+  // 毛毡光芒瓣（缓转）
+  plushSeed(8800 + s.id)
   for (let i = 0; i < 8; i++) {
-    const a = (Math.PI * 2 * i) / 8 + t * 0.001
-    ctx.beginPath()
-    ctx.ellipse(x + Math.cos(a) * r * 1.25, y + Math.sin(a) * r * 1.25, r * 0.22, r * 0.1, a, 0, Math.PI * 2)
-    ctx.fill()
+    const a = (Math.PI * 2 * i) / 8 + t * 0.0006
+    ctx.save()
+    ctx.translate(Math.cos(a) * r * 1.18, Math.sin(a) * r * 1.18)
+    ctx.rotate(a)
+    plushBall(ctx, 0, 0, r * 0.34, r * 0.17,
+      { light: '#FFEFA8', mid: '#FFC93C', dark: '#E89B1C', stitch: 'rgba(190,125,25,0.55)' },
+      { fur: r * 0.07 })
+    ctx.restore()
   }
-  const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r)
-  grad.addColorStop(0, '#FFF9C4')
-  grad.addColorStop(0.6, '#FFE082')
-  grad.addColorStop(1, '#FFC107')
-  ctx.fillStyle = grad
-  ctx.beginPath()
-  ctx.arc(x, y, r, 0, Math.PI * 2)
-  ctx.fill()
-  // 萌系表情（与植物统一的眨眼笑脸）
-  drawCuteFace(ctx, sunPen, r * 0.92, y, { mouth: 'smile', wobblePhase: t * 0.003 + s.id })
+  // 绒球本体 + 缝线 + 纽扣眼笑脸
+  plushBall(ctx, 0, 0, r, r * 0.96,
+    { light: '#FFF3B0', mid: '#FFD93C', dark: '#F0A81C', stitch: 'rgba(190,135,30,0.6)' },
+    { fur: r * 0.12 })
+  stitchEllipse(ctx, 0, 0, r * 0.82, r * 0.78, 'rgba(190,135,30,0.55)', Math.max(1.2, r * 0.06))
+  drawCuteFace(ctx, sunPen, r * 0.92, 0, { mouth: 'smile', wobblePhase: t * 0.003 + s.id })
   ctx.restore()
 }
 
