@@ -16,11 +16,6 @@
   "deviceOrientation": "portrait",
   "pageOrientation": "portrait",
   "resizable": false,
-  "permission": {
-    "scope.userInfo": {
-      "desc": "用于展示用户头像与昵称"
-    }
-  },
   "requiredPrivateInfos": [],
   "style": "v2",
   "sitemapLocation": "sitemap.json",

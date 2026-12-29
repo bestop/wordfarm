@@ -5,12 +5,20 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { CORE_DIFFICULTY_KEYS, DIFFICULTY_CONFIG, type CoreDifficultyKey, type DifficultyKey } from '@/game/constants'
-import { TEXTBOOK_BANKS, TEXTBOOK_EDITIONS, findTextbookMeta, WORD_BANK_STATS, type TextbookEditionKey, type Word } from '@/game/words'
+import { TEXTBOOK_EDITIONS, findTextbookMeta, WORD_BANK_STATS, type TextbookEditionKey } from '@/game/words/meta'
 import { parsePack, savePack, loadPackCached, subscribePack, removePack, validateFile } from '@/game/customPack'
 import { saveUserData, type UserData } from '@/game/storage'
+import {
+  getWordStatsSummaryCached, subscribeWordStats, type WordStatsSummary,
+} from '@/game/wordStats'
+import ParentReport from './ParentReport'
+
+const EMPTY_WORD_STATS: WordStatsSummary = { tracked: 0, due: 0, mastered: 0 }
 
 interface Props {
   userData: UserData
+  /** v105: 词库分片加载中（开始按钮禁用防重复点击） */
+  starting?: boolean
   onStart: (difficulty: DifficultyKey) => void
   onOpenRewards: () => void
   onToggleSound: () => void
@@ -38,12 +46,13 @@ const DIFF_ICON_BG: Record<CoreDifficultyKey, string> = {
 // v89: 入场阶梯延迟（区块依次上浮弹入）
 const RISE = (i: number) => ({ animationDelay: `${i * 90}ms` })
 
-export default function MenuScreen({ userData, onStart, onOpenRewards, onToggleSound }: Props) {
+export default function MenuScreen({ userData, starting, onStart, onOpenRewards, onToggleSound }: Props) {
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const packInfo = useSyncExternalStore(subscribePack, loadPackCached, () => null)
   const fileRef = useRef<HTMLInputElement>(null)
   // 「如何玩」弹窗（点击菜单后显示，避免首页信息过载）
   const [showHelp, setShowHelp] = useState(false)
+  const [showReport, setShowReport] = useState(false) // v107: 家长学习报告
   const helpCloseRef = useRef<HTMLButtonElement>(null)
 
   // 弹窗打开时聚焦关闭按钮 + ESC 关闭
@@ -84,7 +93,8 @@ export default function MenuScreen({ userData, onStart, onOpenRewards, onToggleS
   // 三级筛选派生值（依赖 selected，须在其后计算）
   const dictEd = TEXTBOOK_EDITIONS.find((e) => e.key === dictFilter.ed) || TEXTBOOK_EDITIONS[0]
   const dictBankKey = `${dictFilter.ed}${dictFilter.grade}${dictFilter.vol === 'down' ? 'b' : ''}` as DifficultyKey
-  const dictBankWords = (TEXTBOOK_BANKS as Record<string, Word[] | undefined>)[dictBankKey]
+  // v105: 词数走元数据 count，不为显示数字加载整池词条
+  const dictBankMeta = findTextbookMeta(dictBankKey)
   const dictSelected = selected === dictBankKey
 
   const handleFile = async (file: File) => {
@@ -128,12 +138,16 @@ export default function MenuScreen({ userData, onStart, onOpenRewards, onToggleS
     onStart(selected)
   }
 
+  // v104: 待复习错词数（useSyncExternalStore 读 localStorage，SSR 安全）
+  const dueReview = useSyncExternalStore(
+    subscribeWordStats,
+    getWordStatsSummaryCached,
+    () => EMPTY_WORD_STATS,
+  ).due
+
   const difficulties = CORE_DIFFICULTY_KEYS
 
   // 教材档选中态（核心卡片区下方提示 + 开始区文案共用）
-  const selBankWords = selMeta
-    ? (TEXTBOOK_BANKS as Record<string, Word[] | undefined>)[selMeta.key]
-    : undefined
 
   // 三级筛选 chips 公共样式: 选中时用版本主题色填充，未选中玻璃胶囊
   const chipCls = (active: boolean) =>
@@ -175,6 +189,11 @@ export default function MenuScreen({ userData, onStart, onOpenRewards, onToggleS
           <span className="wf-glass-chip wf-focus px-3.5 py-1.5 rounded-full text-[#5D4037] text-sm font-semibold">
             📖 词库 {WORD_BANK_STATS.total} 词 · 教材 {WORD_BANK_STATS.textbookBanks} 档
           </span>
+          {dueReview > 0 && (
+            <span className="wf-glass-chip wf-focus px-3.5 py-1.5 rounded-full bg-[#FFF3C4]/80 text-[#8D6E00] text-sm font-semibold">
+              🔁 待复习 {dueReview} 词
+            </span>
+          )}
           <button
             onClick={onToggleSound}
             className="wf-glass-chip wf-focus px-3.5 py-1.5 rounded-full text-[#5D4037] text-sm font-semibold hover:bg-white/85 transition-colors"
@@ -302,7 +321,7 @@ export default function MenuScreen({ userData, onStart, onOpenRewards, onToggleS
                   {dictEd.name} {dictFilter.grade} 年级{dictFilter.vol === 'up' ? '上册' : '下册'}
                 </p>
                 <p className="text-xs text-[#8D6E63] mt-0.5 truncate">
-                  {dictBankWords ? `${dictBankWords.length} 词 · ${dictEd.desc}` : '该版本暂无此册词库'}
+                  {dictBankMeta ? `${dictBankMeta.count} 词 · ${dictEd.desc}` : '该版本暂无此册词库'}
                 </p>
               </div>
               {dictSelected ? (
@@ -318,7 +337,7 @@ export default function MenuScreen({ userData, onStart, onOpenRewards, onToggleS
                     setTouchedKey(dictBankKey)
                     saveUserData({ difficulty: dictBankKey }) // 选档即持久化（对齐小程序端 v82 选词库写 storage）
                   }}
-                  disabled={!dictBankWords}
+                  disabled={!dictBankMeta}
                   className="wf-focus shrink-0 px-4 py-1.5 rounded-full text-white text-sm font-bold transition-transform active:translate-y-0.5 active:scale-[0.97] disabled:opacity-40"
                   style={{
                     background: `linear-gradient(180deg, ${dictEd.color} 0%, ${dictEd.color}CC 100%)`,
@@ -332,7 +351,7 @@ export default function MenuScreen({ userData, onStart, onOpenRewards, onToggleS
           </div>
           {selMeta && (
             <p className="mt-2 text-xs text-[#8D6E63] text-center" aria-live="polite">
-              已选教材词库：{selMeta.name}（{selBankWords?.length ?? 0} 词）— 点「开始游戏」即用该词库
+              已选教材词库：{selMeta.name}（{selMeta.count} 词）— 点「开始游戏」即用该词库
             </p>
           )}
         </div>
@@ -341,14 +360,15 @@ export default function MenuScreen({ userData, onStart, onOpenRewards, onToggleS
         <div className="wf-rise w-full max-w-2xl mt-5 flex flex-col items-center gap-1.5" style={RISE(5)}>
           <button
             onClick={handleStartClick}
-            className="wf-shine wf-focus w-full py-4 rounded-full text-white text-lg font-black tracking-[0.25em] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:scale-[0.99]"
+            disabled={starting}
+            className="wf-shine wf-focus w-full py-4 rounded-full text-white text-lg font-black tracking-[0.25em] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:scale-[0.99] disabled:opacity-70 disabled:pointer-events-none"
             style={{
               background: 'linear-gradient(180deg, #9BDF7F 0%, #6FCF5E 50%, #4EA944 100%)',
               boxShadow:
                 '0 6px 0 #35742C, 0 16px 32px rgba(79,155,63,0.35), inset 0 2px 0 rgba(255,255,255,0.6), inset 0 -2px 6px rgba(53,116,44,0.25)',
             }}
           >
-            开始游戏
+            {starting ? '加载词库中…' : '开始游戏'}
           </button>
           <p className="text-xs text-[#8D6E63]" aria-live="polite">
             {selMeta
@@ -410,8 +430,21 @@ export default function MenuScreen({ userData, onStart, onOpenRewards, onToggleS
           >
             🎁 亲子奖励中心
           </button>
+          <button
+            onClick={() => setShowReport(true)}
+            aria-haspopup="dialog"
+            aria-expanded={showReport}
+            className="wf-jelly wf-glass-btn wf-focus px-7 py-3 rounded-full text-[#1565C0] font-bold text-sm"
+          >
+            📊 学习报告
+          </button>
         </div>
       </div>
+
+      {/* v107: 家长学习报告弹窗 */}
+      {showReport && (
+        <ParentReport userData={userData} onClose={() => setShowReport(false)} />
+      )}
 
       {/* 玩法说明弹窗（点击「如何玩」后显示） */}
       {showHelp && (
@@ -444,7 +477,7 @@ export default function MenuScreen({ userData, onStart, onOpenRewards, onToggleS
               </section>
               <section className="wf-glass rounded-2xl p-3.5">
                 <p className="font-bold mb-1">☀️ 答题得阳光</p>
-                <p>底部答题面板持续出题（英译中 / 中译英 / 选音标），答对可得 <b>阳光 +30</b> 与分数，连击越高倍率越大（最高 ×3）。</p>
+                <p>底部答题面板持续出题（英译中 / 中译英 / 选音标 / 字母块拼写），答对可得 <b>阳光 +30</b> 与分数，连击越高倍率越大（最高 ×3）。</p>
               </section>
               <section className="wf-glass rounded-2xl p-3.5">
                 <p className="font-bold mb-1">🌱 种植防御</p>

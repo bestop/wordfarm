@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 词库音标系统性校验:
-1. 从 src/game/words.ts 提取 (en, phonetic)
+1. 从 src/game/words/ 分片提取 (en, phonetic)
 2. 用 CMU 词典 (ARPAbet) 转 IPA 作为参照
 3. 宽松归一化对比 (过滤英式/美式口音差异), 抓真错标
 """
@@ -10,13 +10,16 @@ import re
 import json
 from pathlib import Path
 
-ROOT = Path("/home/z/my-project")
-WORDS_TS = ROOT / "src/game/words.ts"
+ROOT = Path(__file__).resolve().parent.parent
+# v105: 词条数据在 words/ 分片（meta.ts 只有元数据，排除）
+WORDS_FILES = sorted(
+    f for f in (ROOT / "src/game/words").glob("*.ts") if f.name != "meta.ts"
+)
 CMU_PATH = ROOT / "scripts/data/cmudict.dict"
 OUT = ROOT / "scripts/data/phonetic_report.json"
 
 # ---------- 1. 提取词库 ----------
-src = WORDS_TS.read_text(encoding="utf-8")
+src = "\n".join(f.read_text(encoding="utf-8") for f in WORDS_FILES)
 entries = re.findall(r'\{ en: "([^"]+)", zh: "([^"]*)", phonetic: "/([^/]*)/", difficulty: (\d) \}', src)
 print(f"词库条目数: {len(entries)}")
 

@@ -4,6 +4,7 @@
 import type { GameSummary } from '@/game/engine'
 import type { SettleResult } from '@/game/reward'
 import { DIFFICULTY_CONFIG } from '@/game/constants'
+import { speakWord } from '@/game/speech'
 
 interface Props {
   summary: GameSummary
@@ -106,13 +107,22 @@ export default function ResultOverlay({ summary, settle, highestScore, isRecord,
         {/* 错词回顾 */}
         {summary.wrongWords.length > 0 && (
           <div className="wf-glass mx-5 mb-4 max-h-32 overflow-y-auto rounded-2xl bg-[#F1F8E9]/55 px-4 py-2.5">
-            <p className="text-xs font-bold text-[#558B2F] mb-1">📖 错词回顾（下次记得它们！）</p>
+            <p className="text-xs font-bold text-[#558B2F] mb-1">📖 错词回顾（已加入复习，下次还会出现！点 🔊 听发音）</p>
             <ul className="space-y-0.5">
               {summary.wrongWords.map((w, i) => (
-                <li key={i} className="text-xs text-[#5D4037] flex justify-between gap-2">
-                  <span className="font-bold">
+                <li key={i} className="text-xs text-[#5D4037] flex items-center justify-between gap-2">
+                  <span className="font-bold flex items-center gap-1.5">
                     {w.word}
                     {w.phonetic && <span className="text-[#8D6E63] font-normal"> {w.phonetic}</span>}
+                    <button
+                      type="button"
+                      onClick={() => speakWord(w.word)}
+                      className="wf-focus shrink-0 w-6 h-6 rounded-full bg-white/70 text-[11px] leading-none hover:bg-white transition-colors"
+                      aria-label={`朗读单词 ${w.word}`}
+                      title="听发音"
+                    >
+                      🔊
+                    </button>
                   </span>
                   <span className="text-right">{w.meaning}</span>
                 </li>

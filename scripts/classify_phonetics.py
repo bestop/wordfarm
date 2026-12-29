@@ -9,7 +9,7 @@ C类=英美差异(lev<=2) -> 保留词库
 import re, json
 from pathlib import Path
 
-ROOT = Path("/home/z/my-project")
+ROOT = Path(__file__).resolve().parent.parent
 rep = json.loads((ROOT / "scripts/data/phonetic_report.json").read_text(encoding="utf-8"))
 mm = rep["mismatch"]
 print(f"mismatch 总数: {len(mm)}")

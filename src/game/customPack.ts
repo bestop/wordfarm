@@ -7,7 +7,7 @@
 //   · 有效词数 >= 8 才可导入; en 重复自动去重(保留首个)
 
 import { CUSTOM_WORD_PACK, STORAGE_KEYS } from './constants'
-import type { Word } from './words'
+import type { Word } from './words/meta'
 
 export interface ParsedPack {
   ok: boolean

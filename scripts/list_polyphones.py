@@ -4,7 +4,7 @@
 import re, json
 from pathlib import Path
 
-ROOT = Path("/home/z/my-project")
+ROOT = Path(__file__).resolve().parent.parent
 cls = json.loads((ROOT / "scripts/data/phonetic_classified.json").read_text(encoding="utf-8"))
 cmu = {}
 for line in (ROOT / "scripts/data/cmudict.dict").read_text(encoding="utf-8", errors="ignore").splitlines():

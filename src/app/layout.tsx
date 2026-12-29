@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next'
-import { Toaster } from '@/components/ui/toaster'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -14,8 +13,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // 不禁止缩放：低视力用户需要放大页面（无障碍）
   themeColor: '#F6B8C6',
 }
 
@@ -26,10 +24,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN" suppressHydrationWarning>
-      <body className="antialiased">
-        {children}
-        <Toaster />
-      </body>
+      <body className="antialiased">{children}</body>
     </html>
   )
 }

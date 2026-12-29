@@ -14,6 +14,8 @@ import {
   subscribeUserData,
 } from '@/game/storage'
 import { settleWin, settleLose, type SettleResult } from '@/game/reward'
+import { speakWord, stopSpeaking } from '@/game/speech'
+import { resolveWordBank } from '@/game/words'
 
 import MenuScreen from './MenuScreen'
 import Hud from './Hud'
@@ -28,6 +30,7 @@ export default function PvZGame() {
   const [result, setResult] = useState<{ summary: GameSummary; settle: SettleResult | null; isRecord: boolean } | null>(null)
   const [showRewards, setShowRewards] = useState(false)
   const [difficulty, setDifficulty] = useState<DifficultyKey>('junior')
+  const [starting, setStarting] = useState(false) // v105: 词库分片加载中
 
   // 引擎实例（惰性初始化: GameEngine 构造函数纯内存操作, SSR 安全）
   const [engine] = useState(() => new GameEngine())
@@ -46,8 +49,10 @@ export default function PvZGame() {
   useEffect(() => {
     audioManager.init(loadUserData().soundEnabled)
     const unsub = engine.subscribe(() => setSnap(engine.getSnapshot()))
-    // 调试探针（生产无副作用）
-    ;(window as unknown as { __wf?: GameEngine }).__wf = engine
+    // 调试探针：仅开发环境暴露，生产环境不给控制台留作弊入口
+    if (process.env.NODE_ENV !== 'production') {
+      ;(window as unknown as { __wf?: GameEngine }).__wf = engine
+    }
     return () => {
       unsub()
     }
@@ -167,14 +172,21 @@ export default function PvZGame() {
   }, [screen, engine, showRewards])
 
   // ---- 交互 handlers ----
+  // v105: 开局先按需加载所选档位词库分片（动态 import），加载完再 init
   const handleStart = useCallback(
-    (diff: DifficultyKey) => {
+    async (diff: DifficultyKey) => {
       const packWords = diff === 'custom' ? loadPack()?.words : undefined
       if (diff === 'custom' && (!packWords || packWords.length < 8)) return
       setDifficulty(diff)
       saveUserData({ difficulty: diff })
       audioManager.unlock()
-      engine.init(diff, packWords)
+      setStarting(true)
+      try {
+        const wordBank = await resolveWordBank(diff, packWords)
+        engine.init(diff, wordBank)
+      } finally {
+        setStarting(false)
+      }
       setResult(null)
       setScreen('game')
       // 等布局就绪后启动
@@ -191,13 +203,36 @@ export default function PvZGame() {
   }, [handleStart, difficulty])
 
   const handleMenu = useCallback(() => {
+    stopSpeaking()
     setResult(null)
     setScreen('menu')
   }, [])
 
   // v91: 透传快照题 id（引擎侧校验, 防快照延迟期错题错答 + 同题重复作答）
+  // v104: 答完朗读正确答案 — zh2en 答题前没读过，此时补读；
+  // 答错时任何题型都重读一遍正确单词，强化记忆
   const handleAnswer = useCallback(
-    (index: number, questionId: number) => engine.answerQuiz(index, questionId),
+    (index: number, questionId: number) => {
+      const q = engine.quiz.getCurrent()
+      const result = engine.answerQuiz(index, questionId)
+      if (q && q.id === questionId && !('duplicate' in result && result.duplicate)) {
+        if (q.type === 'zh2en' || !result.correct) speakWord(q.word)
+      }
+      return result
+    },
+    [engine],
+  )
+
+  // v106: 拼写题提交 — 答完必读一遍正确发音（拼对确认 / 拼错纠正）
+  const handleAnswerSpelling = useCallback(
+    (text: string, questionId: number) => {
+      const q = engine.quiz.getCurrent()
+      const result = engine.answerSpelling(text, questionId)
+      if (q && q.id === questionId && !('duplicate' in result && result.duplicate)) {
+        speakWord(q.word)
+      }
+      return result
+    },
     [engine],
   )
 
@@ -211,7 +246,10 @@ export default function PvZGame() {
   // v90 同步小程序 v66: 铲子工具切换
   const handleSelectShovel = useCallback(() => engine.selectShovel(), [engine])
 
-  const handlePause = useCallback(() => engine.pauseAt(Date.now()), [engine])
+  const handlePause = useCallback(() => {
+    stopSpeaking()
+    engine.pauseAt(Date.now())
+  }, [engine])
   const handleResume = useCallback(() => engine.resumeAt(Date.now()), [engine])
 
   const handleCanvasTap = useCallback(
@@ -233,6 +271,7 @@ export default function PvZGame() {
     const next = !loadUserData().soundEnabled
     saveUserData({ soundEnabled: next })
     audioManager.setEnabled(next)
+    if (!next) stopSpeaking() // v104: 关音效同时停发音
   }, [])
 
   // ---- 渲染 ----
@@ -241,6 +280,7 @@ export default function PvZGame() {
       <>
         <MenuScreen
           userData={userData}
+          starting={starting}
           onStart={handleStart}
           onOpenRewards={() => setShowRewards(true)}
           onToggleSound={handleToggleSound}
@@ -273,7 +313,7 @@ export default function PvZGame() {
       </div>
 
       {snap && <PlantShop snap={snap} onSelect={handleSelectPlant} onShovel={handleSelectShovel} />}
-      {snap && <QuizPanel snap={snap} onAnswer={handleAnswer} />}
+      {snap && <QuizPanel snap={snap} onAnswer={handleAnswer} onAnswerSpelling={handleAnswerSpelling} />}
 
       {snap.phase === 'paused' && (
         <PauseOverlay onResume={handleResume} onRestart={handleRestart} onMenu={handleMenu} />

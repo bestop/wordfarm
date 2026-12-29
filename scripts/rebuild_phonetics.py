@@ -6,13 +6,16 @@
 - 多音词白名单: 按词库中文释义定音
 - *day 词族特判: di -> deɪ
 - CMU 缺词手工补 (cafe/paperclip)
-- 逐行重写 words.ts 的 phonetic 字段, 其余内容不动
+- 逐行重写 words/ 分片的 phonetic 字段, 其余内容不动
+  (注意: 分片是生成产物, 重跑 gen-web-words.mjs 会覆盖; 长期应改小程序端源数据)
 """
 import re
 from pathlib import Path
 
-ROOT = Path("/home/z/my-project")
-WORDS_TS = ROOT / "src/game/words.ts"
+ROOT = Path(__file__).resolve().parent.parent
+WORDS_FILES = sorted(
+    f for f in (ROOT / "src/game/words").glob("*.ts") if f.name != "meta.ts"
+)
 CMU_PATH = ROOT / "scripts/data/cmudict.dict"
 
 # ---------- CMU ----------
@@ -85,12 +88,13 @@ def arp2ipa_styled(phones: str) -> str:
             return ""
     return "".join(out)
 
-# ---------- 逐行重写 ----------
-lines = WORDS_TS.read_text(encoding="utf-8").splitlines(keepends=True)
+# ---------- 逐行重写（遍历全部分片） ----------
 pat = re.compile(r'^(\s*\{ en: "([^"]+)", zh: "[^"]*", phonetic: "/)([^/]*)(/", difficulty: \d \},?\s*)$')
 
 changed, kept_manual, missing = 0, 0, []
-for i, line in enumerate(lines):
+for words_file in WORDS_FILES:
+  lines = words_file.read_text(encoding="utf-8").splitlines(keepends=True)
+  for i, line in enumerate(lines):
     m = pat.match(line.rstrip("\n"))
     if not m:
         continue
@@ -114,13 +118,12 @@ for i, line in enumerate(lines):
     if new != old:
         lines[i] = f"{head}{new}{tail}\n"
         changed += 1
-
-WORDS_TS.write_text("".join(lines), encoding="utf-8")
+  words_file.write_text("".join(lines), encoding="utf-8")
 print(f"重写音标: {changed} 条; 白名单: {kept_manual} 条; 失败: {len(missing)} {missing}")
 
 # ---------- 自检: 三已知错标 ----------
 import subprocess
-src = WORDS_TS.read_text(encoding="utf-8")
+src = "\n".join(f.read_text(encoding="utf-8") for f in WORDS_FILES)
 for w in ("poem", "sky", "cherry", "fly", "island", "city", "busy", "benefit", "use", "live", "wind", "Friday"):
     mm = re.search(rf'en: "{w}", zh: "[^"]*", phonetic: "(/[^/]*/)"', src)
     print(f"  {w:<10} -> {mm.group(1) if mm else 'NOT FOUND'}")

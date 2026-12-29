@@ -3,6 +3,10 @@
 //       / ice 弹缓速不覆盖更强因子 / 刷怪不超同屏上限(overshoot 不强塞) / 心跳堵转回收
 //       / 终局大波首帧放王 + 护卫随机偏移 / 难度权重归一化
 import { GameEngine } from '../src/game/engine.ts'
+import { resolveWordBank } from '../src/game/words.ts'
+
+// v105: 词库按需加载，引擎 init 需传入已解析词池
+const BANK = await resolveWordBank('junior')
 
 let pass = 0, fail = 0
 function assert(cond, label) {
@@ -12,18 +16,31 @@ function assert(cond, label) {
 function makeZombie(id, lane = 1, progress = 0.2) {
   return { id, type: 'bucket', lane, progress, speed: 0.001, health: 6, maxHealth: 6, state: 'walking', slowFactor: 1, slowTimer: 0, boostMult: 1, boostTimer: 0, wobble: 0, wobbleSeed: 0, hitFlash: 0, dyingTimer: 0, attackTimer: 0, summonTimer: 0, targetPlantId: null }
 }
+
+// v106: 拼写题无选项下标，按题型分发作答（wantCorrect 决定对/错）
+function answerCurrent(engine, wantCorrect) {
+  const q = engine.quiz.getCurrent()
+  if (q.type === 'spell') return engine.answerSpelling(wantCorrect ? q.word : 'zzzzzz', q.id)
+  return engine.answerQuiz(wantCorrect ? q.correctAnswer : (q.correctAnswer === 0 ? 1 : 0), q.id)
+}
+function answerQuizLayer(engine, wantCorrect) {
+  const q = engine.quiz.getCurrent()
+  if (q.type === 'spell') return engine.quiz.answerSpelling(wantCorrect ? q.word : 'zzzzzz')
+  return engine.quiz.answer(wantCorrect ? q.correctAnswer : (q.correctAnswer === 0 ? 1 : 0))
+}
+
 const eng = new GameEngine()
 const LAYOUT = { left: 100, top: 20, width: 600, height: 300, cellW: 120, cellH: 100 }
 
 // ---------- 1. 同题防重复作答: quizEngine 层二次结算被拦截 ----------
 console.log('\n[1] 同题防重复作答')
-eng.init('junior'); eng.setLayout(LAYOUT); eng.start()
+eng.init('junior', BANK); eng.setLayout(LAYOUT); eng.start()
 // 1a. quizEngine 层: 同题二次 answer → duplicate, 统计/连击零变化
 const q1 = eng.quiz.getCurrent()
-const r1 = eng.quiz.answer(q1.correctAnswer)
+const r1 = answerQuizLayer(eng, true)
 assert(r1.correct === true, `首次作答结算 (combo=${r1.combo})`)
 const cnt0 = eng.quiz.correctCount, tot0 = eng.quiz.totalAnswered, cb0 = eng.quiz.combo
-const rDup = eng.quiz.answer(q1.correctAnswer) // 同题重复点击
+const rDup = answerQuizLayer(eng, true) // 同题重复点击
 assert(rDup.duplicate === true, `重复作答被守卫拦截 duplicate=true`)
 assert(eng.quiz.correctCount === cnt0 && eng.quiz.totalAnswered === tot0 && eng.quiz.combo === cb0,
   `统计/连击零变化 (correct=${eng.quiz.correctCount}/${eng.quiz.totalAnswered}, combo=${eng.quiz.combo})`)
@@ -38,7 +55,7 @@ void cbNow
 
 // ---------- 2. 快照题 id 错位防护 ----------
 console.log('\n[2] 快照错位防护')
-eng.init('junior'); eng.setLayout(LAYOUT); eng.start() // 重置（隔离 [1] 的 quiz 层作答残留）
+eng.init('junior', BANK); eng.setLayout(LAYOUT); eng.start() // 重置（隔离 [1] 的 quiz 层作答残留）
 const curQ = eng.quiz.getCurrent()
 const rStale = eng.answerQuiz(0, 999999) // 携带陈旧题 id → 应被忽略
 assert(rStale.correct === false && eng.quiz.getCurrent().id === curQ.id,
@@ -49,17 +66,18 @@ assert(typeof rOk.correct === 'boolean' && eng.quiz.getCurrent().id !== curQ.id,
 
 // ---------- 3. 护学加成消费后清零（对齐小程序 v61 原语义） ----------
 console.log('\n[3] 护学加成单次消费')
-eng.init('junior'); eng.setLayout(LAYOUT); eng.start()
+eng.init('junior', BANK); eng.setLayout(LAYOUT); eng.start()
 eng.zombies = [makeZombie(3, 0)]
-const qA = eng.quiz.getCurrent(); eng.answerQuiz(qA.correctAnswer === 0 ? 1 : 0) // 错1 免罚
-const qB = eng.quiz.getCurrent(); eng.answerQuiz(qB.correctAnswer === 0 ? 1 : 0) // 错2 加速
-const qC = eng.quiz.getCurrent(); eng.answerQuiz(qC.correctAnswer === 0 ? 1 : 0) // 错3 喘息+放宽
+const qA = eng.quiz.getCurrent(); answerCurrent(eng, false) // 错1 免罚
+const qB = eng.quiz.getCurrent(); answerCurrent(eng, false) // 错2 加速
+const qC = eng.quiz.getCurrent(); answerCurrent(eng, false) // 错3 喘息+放宽
 assert(eng.questionTimeBonusMs === 7500, `错3后下一题限时放宽 +7500ms (实际 ${eng.questionTimeBonusMs})`)
 const qD = eng.quiz.getCurrent()
-const rD = eng.answerQuiz(qD.correctAnswer) // 放宽题答对 → 消费
+const rD = answerCurrent(eng, true) // 放宽题答对 → 消费
 assert(eng.pendingRecoveryBonusMs === 0, `消费后 pending 清零 (${eng.pendingRecoveryBonusMs})`)
 assert(eng.questionTimeBonusMs === 0, `再下一题回归基础限时 (${eng.questionTimeBonusMs})`)
-assert(eng.getSnapshot().quizTimeLimit === 15000, `snapshot 限时=15000 (${eng.getSnapshot().quizTimeLimit})`)
+const expectLimit = eng.quiz.getCurrent().type === 'spell' ? 25000 : 15000 // v106 拼写题 +10s
+assert(eng.getSnapshot().quizTimeLimit === expectLimit, `snapshot 限时=${expectLimit} (${eng.getSnapshot().quizTimeLimit})`)
 
 // ---------- 4. ice 弹缓速不覆盖更强因子 ----------
 console.log('\n[4] ice 弹缓速叠加规则')
@@ -75,7 +93,7 @@ assert(zIced.slowFactor === 0.5, `无缓速时 ice 弹正常减速 0.5 (${zIced.
 
 // ---------- 5. 刷怪不超同屏上限（overshoot 不强塞）+ 心跳堵转回收 ----------
 console.log('\n[5] 刷怪上限与心跳回收')
-eng.init('primary'); eng.setLayout(LAYOUT); eng.start() // primary maxZombies=6
+eng.init('primary', BANK); eng.setLayout(LAYOUT); eng.start() // primary maxZombies=6
 eng.zombies = []
 for (let i = 0; i < 6; i++) eng._spawnZombie('bucket', i % 3) // 塞满 6
 let overflowed = false
@@ -93,7 +111,7 @@ assert(eng.zombies.some(z => z.id > firstId), `补位新僵尸已入场`)
 
 // ---------- 6. 终局大波: 王首帧入场 + 护卫随机偏移 ----------
 console.log('\n[6] 终局大波入场节奏')
-eng.init('junior'); eng.setLayout(LAYOUT); eng.start()
+eng.init('junior', BANK); eng.setLayout(LAYOUT); eng.start()
 eng.zombies = []
 eng._launchFinalWave()
 assert(eng.waveQueue.length === 1 + 9, `队列 = 1王+9护卫 (${eng.waveQueue.length})`)

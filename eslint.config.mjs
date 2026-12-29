@@ -44,7 +44,8 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "no-useless-escape": "off",
   },
 }, {
-  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills/**", "upload/**", "download/**", "tool-results/**", "tests/**", "scripts/**"]
+  // miniprogram/ 是微信小程序独立代码库（wx 全局等），不走网页版 ESLint
+  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills/**", "upload/**", "download/**", "tool-results/**", "tests/**", "scripts/**", "miniprogram/**"]
 }];
 
 export default eslintConfig;

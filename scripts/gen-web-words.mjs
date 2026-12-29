@@ -2,21 +2,22 @@
 //
 // 用法: node scripts/gen-web-words.mjs（或 bun scripts/gen-web-words.mjs）
 // 来源: miniprogram/data/{words,examWords,shanghaiWords,pepWords,wyWords}.js
-// 输出: src/game/words.ts（自动生成，勿手改 —— 改动词库请编辑小程序端 data/*.js 后重跑本脚本）
+// 输出: src/game/words/ 下分片（自动生成，勿手改 —— 改动词库请编辑小程序端 data/*.js 后重跑本脚本）
+//   meta.ts 元数据（首屏加载）/ basic.ts / exam.ts / textbook-{wy,pep,sh}.ts（开局时动态 import）
 //
 // 同步范围:
 //   · 基础库 WORD_BANK + 剑桥考试库 KET/PET（v50 机制不变）
 //   · 教材词库 34 档（小程序 v82~v87）: 沪教 sh1~sh5b(10) + 人教PEP pep1~pep6b(12) + 外研 wy1~wy6b(12)
 //   · TEXTBOOK_EDITIONS 三级筛选元数据（版本→年级→上下册，与小程序端 DICT_EDITION_TABLE 对齐）
 import { createRequire } from 'module';
-import { writeFileSync } from 'fs';
+import { mkdirSync, writeFileSync } from 'fs';
 import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
 const require = createRequire(import.meta.url);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = resolve(ROOT, 'miniprogram/data');
-const OUT = resolve(ROOT, 'src/game/words.ts');
+const OUT_DIR = resolve(ROOT, 'src/game/words');
 
 const { WORD_BANK } = require(`${SRC}/words.js`);
 const { KET_WORDS, PET_WORDS } = require(`${SRC}/examWords.js`);
@@ -68,7 +69,7 @@ const petBlock = PET_WORDS.map((w) =>
 
 // ---- 教材 34 档 ----
 const allMeta = [];   // { key, name, short, desc, edition, grade, vol }
-const poolBlocks = []; // Record 条目文本
+const poolBlocks = { wy: [], pep: [], sh: [] }; // 按版本分组的 Record 条目文本
 const bankCount = {};
 for (const ed of EDITIONS) {
   for (const info of ed.info) {
@@ -79,10 +80,10 @@ for (const ed of EDITIONS) {
     validatePool(info.key, pool);
     allMeta.push({
       key: info.key, name: info.name, short: info.short, desc: info.desc,
-      edition: ed.key, grade: parsed.grade, vol: parsed.vol,
+      edition: ed.key, grade: parsed.grade, vol: parsed.vol, count: pool.length,
     });
     bankCount[ed.key] = (bankCount[ed.key] || 0) + 1;
-    poolBlocks.push(
+    poolBlocks[ed.key].push(
       `  ${info.key}: [\n${pool.map((w) => fmt(w)).join(',\n')}\n  ]`
     );
   }
@@ -110,18 +111,18 @@ const editionBlocks = EDITIONS.map((ed) => {
 
 // 各档元信息（三级筛选结果行 / 结算页展示用）
 const metaBlocks = allMeta.map((m) =>
-  `    { key: '${m.key}', name: '${m.name}', short: '${m.short}', desc: '${m.desc}', edition: '${m.edition}' as TextbookEditionKey, grade: ${m.grade}, vol: '${m.vol}' as 'up' | 'down', color: '${EDITIONS.find((e) => e.key === m.edition).color}' }`
+  `    { key: '${m.key}', name: '${m.name}', short: '${m.short}', desc: '${m.desc}', edition: '${m.edition}' as TextbookEditionKey, grade: ${m.grade}, vol: '${m.vol}' as 'up' | 'down', color: '${EDITIONS.find((e) => e.key === m.edition).color}', count: ${m.count} }`
 ).join(',\n');
 
 const basicTotal = WORD_BANK.length;
 const examTotal = KET_WORDS.length + PET_WORDS.length;
 
-const content = `// src/game/words.ts - 单词题库（自动生成，勿手改）
+const header = (file, note) => `// src/game/words/${file} - ${note}（自动生成，勿手改）
 // 生成器: scripts/gen-web-words.mjs —— 编辑词库请改小程序端 miniprogram/data/*.js 后重跑
-// 来源(v88 同步): data/words.js + examWords.js + shanghaiWords.js(v82~v87) + pepWords.js(v84) + wyWords.js(v86)
 // 难度: 基础/考试库 1=小学 2=初中 3=高中 4=KET(A2) 5=PET(B1)；教材库 1=基础 2=进阶
-// 出题机制与小程序端一致: 无音标词 word2pho 自动降级 en2zh；干扰项跨词条过滤（quizEngine）
+`;
 
+const metaContent = `${header('meta.ts', '词库元数据（首屏加载，不含词条数据）')}
 export interface Word {
   en: string
   zh: string
@@ -129,20 +130,8 @@ export interface Word {
   difficulty: number
 }
 
-export const WORD_BANK: Word[] = [
-${basicBlock}
-]
-
-export const EXAM_WORD_BANK: Word[] = [
-${examBlock},
-${petBlock}
-]
-
-// KET/PET 难度档使用的完整词池 = 基础库 + 考试专属词（干扰项跨池，与小程序一致）
-export const FULL_WORD_BANK: Word[] = [...WORD_BANK, ...EXAM_WORD_BANK]
-
 // ============ 教材词库（v88 同步小程序 v82~v87: 沪教 10 档 + 人教PEP 12 档 + 外研 12 档） ============
-// 独立词池模式（与 custom 档同机制: 整库出题，不混全量池）
+// 独立词池模式（与 custom 档同机制: 整库出题，不混全量池）；词条数据在 textbook-*.ts 分片
 export type TextbookEditionKey = 'wy' | 'pep' | 'sh'
 
 export type TextbookKey =
@@ -157,10 +146,7 @@ export interface TextbookBankMeta {
   grade: number
   vol: 'up' | 'down'
   color: string      // 版本主题色
-}
-
-export const TEXTBOOK_BANKS: Record<TextbookKey, Word[]> = {
-${poolBlocks.join(',\n')},
+  count: number      // 本档词数（首页展示用，避免为显示词数加载整池）
 }
 
 export const TEXTBOOK_META: TextbookBankMeta[] = [
@@ -187,15 +173,45 @@ export function findTextbookMeta(key: string): TextbookBankMeta | null {
 }
 
 export const WORD_BANK_STATS = {
-  basic: WORD_BANK.length,
-  exam: EXAM_WORD_BANK.length,
+  basic: ${basicTotal},
+  exam: ${examTotal},
   textbook: ${tbWordTotal},
   textbookBanks: ${allMeta.length},
-  total: WORD_BANK.length + EXAM_WORD_BANK.length + ${tbWordTotal},
+  total: ${basicTotal + examTotal + tbWordTotal},
 }
 `;
 
-writeFileSync(OUT, content);
+const basicContent = `${header('basic.ts', '基础词库（小学/初中/高中）')}
+import type { Word } from './meta'
+
+export const WORD_BANK: Word[] = [
+${basicBlock}
+]
+`;
+
+const examContent = `${header('exam.ts', '剑桥考试词库（KET/PET）')}
+import type { Word } from './meta'
+
+export const EXAM_WORD_BANK: Word[] = [
+${examBlock},
+${petBlock}
+]
+`;
+
+mkdirSync(OUT_DIR, { recursive: true });
+writeFileSync(resolve(OUT_DIR, 'meta.ts'), metaContent);
+writeFileSync(resolve(OUT_DIR, 'basic.ts'), basicContent);
+writeFileSync(resolve(OUT_DIR, 'exam.ts'), examContent);
+for (const ed of EDITIONS) {
+  const content = `${header(`textbook-${ed.key}.ts`, `${ed.name}教材词库`)}
+import type { TextbookKey, Word } from './meta'
+
+export const TEXTBOOK_BANKS_${ed.key.toUpperCase()}: Partial<Record<TextbookKey, Word[]>> = {
+${poolBlocks[ed.key].join(',\n')},
+}
+`;
+  writeFileSync(resolve(OUT_DIR, `textbook-${ed.key}.ts`), content);
+}
 
 const dist = Object.entries(bankCount).map(([k, n]) => `${k}:${n}`).join(' + ');
 const poolStat = allMeta
@@ -206,5 +222,5 @@ const poolStat = allMeta
     return `${m.key}=${pool.length}(${Math.round((d1 / pool.length) * 100)}%基础)`;
   })
   .join(' ');
-console.log(`OK words.ts: basic=${basicTotal} exam=${examTotal} textbook=${tbWordTotal}(${allMeta.length}档: ${dist}) total=${basicTotal + examTotal + tbWordTotal}`);
+console.log(`OK words/: basic=${basicTotal} exam=${examTotal} textbook=${tbWordTotal}(${allMeta.length}档: ${dist}) total=${basicTotal + examTotal + tbWordTotal}`);
 console.log(`各档词数: ${poolStat}`);

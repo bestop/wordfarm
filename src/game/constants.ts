@@ -2,7 +2,7 @@
 // 完整移植自微信小程序端 utils/constants.js — 参数值保持一致，便于双端平衡性同步
 // 跨文件耦合点均有注释标注（与小程序端同款工程自觉）
 
-import { TEXTBOOK_META, type TextbookKey } from './words'
+import { TEXTBOOK_META, type TextbookKey } from './words/meta'
 
 // ============ 难度配置 ============
 // difficultyWeights 与词库 difficulty 字段对应（基础/考试库 1=小学 2=初中 3=高中 4=KET(A2) 5=PET(B1)；教材库 1=基础 2=进阶）
@@ -231,6 +231,10 @@ export const STORAGE_KEYS = {
   USER_DATA: 'word_farm_user_data',
   LAST_RESULT: 'word_farm_last_result',
   CUSTOM_WORD_PACK: 'word_farm_custom_word_pack',
+  // v104: 单词掌握度（Leitner 盒子）— 小程序移植时同名同构
+  WORD_STATS: 'word_farm_word_stats',
+  // v107: 每日答题量（家长学习报告近 7 天趋势）
+  DAILY_STATS: 'word_farm_daily_stats',
 }
 
 // ============ 网格配置（与小程序一致: 3 车道 × 5 槽位） ============
@@ -400,6 +404,17 @@ export const PARTICLE = {
 // ============ 答题（v90 同步小程序 v60 连击里程碑/魔法弹 + v61 护学） ============
 export const QUIZ = {
   OPTION_COUNT: 4,
+  // v104: 错词复现 — 每题以此概率优先抽到期复习词（wordStats），
+  // 其余走常规难度权重出新词；无到期词时自动回退常规出题
+  REVIEW_CHANCE: 0.35,
+  // v106: 字母块拼写题 — 仅纯字母 3~10 字母的词可出（词组/连字符/缩略词不适合拼写）；
+  // 拼写比选择耗时，额外放宽限时
+  SPELL: {
+    MIN_LEN: 3,
+    MAX_LEN: 10,
+    DISTRACTOR_LETTERS: 3, // 字母池额外混入的干扰字母数
+    TIME_BONUS_MS: 10000,
+  },
   TIMEOUT_FALLBACK_MS: 20000,
   TIMER_TICK_MS: 500,
   TIMER_DANGER_MS: 5000,
@@ -433,11 +448,13 @@ export const QUIZ = {
 
 // ============ 题目类型（按权重抽题） ============
 export const QUESTION_TYPES = {
-  EN_TO_ZH: { key: 'en2zh' as const, label: '选出对应的中文释义', weight: 0.45 },
-  ZH_TO_EN: { key: 'zh2en' as const, label: '选出对应的英文单词', weight: 0.35 },
-  WORD_TO_PHO: { key: 'word2pho' as const, label: '选出正确的音标', weight: 0.2 },
+  EN_TO_ZH: { key: 'en2zh' as const, label: '选出对应的中文释义', weight: 0.35 },
+  ZH_TO_EN: { key: 'zh2en' as const, label: '选出对应的英文单词', weight: 0.25 },
+  WORD_TO_PHO: { key: 'word2pho' as const, label: '选出正确的音标', weight: 0.15 },
+  // v106: 字母块拼写（产出型练习，不再全是四选一识别）
+  SPELL: { key: 'spell' as const, label: '点字母块拼出这个单词', weight: 0.25 },
 }
-export type QuestionTypeKey = 'en2zh' | 'zh2en' | 'word2pho'
+export type QuestionTypeKey = 'en2zh' | 'zh2en' | 'word2pho' | 'spell'
 
 // ============ 僵尸-植物交互 ============
 export const COMBAT = {

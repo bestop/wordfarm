@@ -1,22 +1,27 @@
 // src/game/quizEngine.ts - 答题系统引擎
 // 完整移植自微信小程序端 utils/quizManager.js (v52/v53)
 // 负责: 题目选取、选项生成、答题判定、计分、连击
-// 三种题型: en2zh(英→中) / zh2en(中→英) / word2pho(词→音标)
+// 四种题型: en2zh(英→中) / zh2en(中→英) / word2pho(词→音标) / spell(字母块拼写, v106)
 
 import {
   SCORING, QUESTION_TYPES, SUNLIGHT, QUIZ,
   type QuestionTypeKey,
 } from './constants'
-import type { Word } from './words'
+import type { Word } from './words/meta'
+import { pickDueWord, recordWordOutcome } from './wordStats'
 
 export interface QuizQuestion {
   id: number
   type: QuestionTypeKey
   content: string      // 题干
   phonetic: string     // 音标（仅 en2zh 展示）
+  word: string         // v104: 本题英文单词（发音/掌握度记录用，与题型无关）
+  meaning: string      // v104: 本题中文释义
+  wordPhonetic: string // v104: 本题完整音标（zh2en/word2pho 时 phonetic 展示字段为空）
   prompt: string       // 题型提示文案
-  options: string[]
-  correctAnswer: number
+  options: string[]    // spell 题为空数组
+  letters?: string[]   // v106: spell 题字母池（单词字母 + 干扰字母，已打乱）
+  correctAnswer: number // spell 题为 -1（走 answerSpelling 文本判定）
   answerValue: string  // 正确答案文本
   difficulty: number
 }
@@ -38,6 +43,11 @@ export interface WrongWordEntry {
 }
 
 let __questionIdSeed = 1
+
+/** v106: 是否适合出拼写题 — 纯字母且长度适中（词组/连字符/撇号/过长词降级 zh2en） */
+export function isSpellableWord(en: string): boolean {
+  return /^[A-Za-z]+$/.test(en) && en.length >= QUIZ.SPELL.MIN_LEN && en.length <= QUIZ.SPELL.MAX_LEN
+}
 
 /**
  * v91: 按权重抽取键值（通用采样器）—— 权重和≠1（配置误差/浮点尾差
@@ -138,6 +148,22 @@ export class QuizEngine {
     return picked
   }
 
+  /** v106: 构建拼写字母池 = 单词全部字母 + 若干干扰字母（避开词内字母，免歧义），打乱 */
+  private _buildLetterTiles(word: Word): string[] {
+    const tiles = word.en.split('')
+    const inWord = new Set(word.en.toLowerCase().split(''))
+    const pool = 'abcdefghijklmnopqrstuvwxyz'.split('').filter((c) => !inWord.has(c))
+    for (let i = 0; i < QUIZ.SPELL.DISTRACTOR_LETTERS && pool.length; i++) {
+      const j = Math.floor(Math.random() * pool.length)
+      tiles.push(pool.splice(j, 1)[0])
+    }
+    for (let i = tiles.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[tiles[i], tiles[j]] = [tiles[j], tiles[i]]
+    }
+    return tiles
+  }
+
   /** 按权重随机选题型（v91: 改走 _pickWeighted 归一化，浮点尾差时不再固定兑底 en2zh） */
   private _rollQuestionType(): QuestionTypeKey {
     const weights: Record<string, number> = {}
@@ -148,16 +174,26 @@ export class QuizEngine {
   /** 生成一道题目 */
   generateQuestion(difficultyWeights: Record<number, number>): QuizQuestion | null {
     if (!this.wordBank.length) return null
-    const candidates = this._filterByDifficulty(difficultyWeights)
-    if (!candidates.length) return null
 
-    // 随机选词（尽量避免短期重复）
+    // v104: 错词复现 — 以 REVIEW_CHANCE 概率优先抽到期复习词（Leitner 盒子），
+    // 让答错/超时的词在后续局反复出现；无到期词时回退常规难度出题。
+    // 到期判定本身防立即重复：刚答完的词 dueAt 在未来，不会被马上抽回。
     let word: Word | null = null
-    for (let tries = 0; tries < 8; tries++) {
-      const w = candidates[Math.floor(Math.random() * candidates.length)]
-      if (!this.usedIds.has(w.en)) { word = w; break }
+    if (Math.random() < QUIZ.REVIEW_CHANCE) {
+      word = pickDueWord(this.wordBank)
     }
-    if (!word) word = candidates[Math.floor(Math.random() * candidates.length)]
+
+    if (!word) {
+      const candidates = this._filterByDifficulty(difficultyWeights)
+      if (!candidates.length) return null
+
+      // 随机选词（尽量避免短期重复）
+      for (let tries = 0; tries < 8; tries++) {
+        const w = candidates[Math.floor(Math.random() * candidates.length)]
+        if (!this.usedIds.has(w.en)) { word = w; break }
+      }
+      if (!word) word = candidates[Math.floor(Math.random() * candidates.length)]
+    }
     this.usedIds.add(word.en)
     if (this.usedIds.size > Math.floor(this.wordBank.length * 0.5)) {
       const arr = Array.from(this.usedIds)
@@ -165,7 +201,9 @@ export class QuizEngine {
     }
 
     // 随机选题型
-    const qType = this._rollQuestionType()
+    let qType = this._rollQuestionType()
+    // v106: 拼写题只出给适合拼写的词（词组/过长词降级中译英，题型标记同步降级）
+    if (qType === 'spell' && !isSpellableWord(word.en)) qType = 'zh2en'
     let content: string, prompt: string, optionsField: 'zh' | 'en' | 'phonetic', answerValue: string, phonetic = ''
 
     switch (qType) {
@@ -198,6 +236,14 @@ export class QuizEngine {
           phonetic = '' // 不在题干预告答案(音标即选项)
         }
         break
+      case 'spell':
+        // v106: 题干中文 + 音标提示，点字母块拼英文；发音自动朗读（听音拼写，不泄字母）
+        content = word.zh
+        prompt = QUESTION_TYPES.SPELL.label
+        optionsField = 'en'
+        answerValue = word.en
+        phonetic = word.phonetic || ''
+        break
       default:
         content = word.en
         prompt = QUESTION_TYPES.EN_TO_ZH.label
@@ -206,27 +252,37 @@ export class QuizEngine {
         phonetic = word.phonetic || ''
     }
 
-    const distractorCount = this.optionCount - 1
-    const distractors = this._generateDistractors(word, distractorCount, optionsField)
-
-    const options = [
-      { text: word[optionsField], correct: true },
-      ...distractors.map((d) => ({ text: d[optionsField], correct: false })),
-    ]
-    // Fisher-Yates 打乱
-    for (let i = options.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[options[i], options[j]] = [options[j], options[i]]
+    let options: { text: string; correct: boolean }[] = []
+    let correctAnswer = -1
+    let letters: string[] | undefined
+    if (qType === 'spell') {
+      letters = this._buildLetterTiles(word)
+    } else {
+      const distractorCount = this.optionCount - 1
+      const distractors = this._generateDistractors(word, distractorCount, optionsField)
+      options = [
+        { text: word[optionsField], correct: true },
+        ...distractors.map((d) => ({ text: d[optionsField], correct: false })),
+      ]
+      // Fisher-Yates 打乱
+      for (let i = options.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[options[i], options[j]] = [options[j], options[i]]
+      }
+      correctAnswer = options.findIndex((o) => o.correct)
     }
-    const correctAnswer = options.findIndex((o) => o.correct)
 
     const question: QuizQuestion = {
       id: __questionIdSeed++,
       type: qType,
       content,
       phonetic,
+      word: word.en,
+      meaning: word.zh,
+      wordPhonetic: word.phonetic || '',
       prompt,
       options: options.map((o) => o.text),
+      letters,
       correctAnswer,
       answerValue,
       difficulty: word.difficulty,
@@ -245,12 +301,35 @@ export class QuizEngine {
     if (!this.currentQuestion) {
       return { correct: false, score: 0, combo: 0, comboMult: 1, sunlightReward: 0, wrongStreak: 0 }
     }
+    return this._settle(optionIndex === this.currentQuestion.correctAnswer)
+  }
+
+  /** v106: 拼写题判定（大小写不敏感，如 Monday / IT 拼 monday / it 也算对） */
+  answerSpelling(text: string): AnswerResult {
+    if (!this.currentQuestion) {
+      return { correct: false, score: 0, combo: 0, comboMult: 1, sunlightReward: 0, wrongStreak: 0 }
+    }
+    const correct = text.trim().toLowerCase() === this.currentQuestion.word.toLowerCase()
+    return this._settle(correct)
+  }
+
+  /** 答题结算共用（选择题/拼写题同一计分、连击、错词本与掌握度口径） */
+  private _settle(correct: boolean): AnswerResult {
+    if (!this.currentQuestion) {
+      return { correct: false, score: 0, combo: 0, comboMult: 1, sunlightReward: 0, wrongStreak: 0 }
+    }
     if (this.answeredQuestionId === this.currentQuestion.id) {
       return { correct: false, score: 0, combo: this.combo, comboMult: 1, sunlightReward: 0,
         wrongStreak: this.wrongStreak, duplicate: true }
     }
     this.answeredQuestionId = this.currentQuestion.id
-    const correct = optionIndex === this.currentQuestion.correctAnswer
+    // v104: 记录掌握度（答对升盒 / 答错回 1 号盒），驱动错词复现
+    // v107: 连带存释义/音标，家长报告列弱词时不必再加载词库反查
+    const cq = this.currentQuestion
+    recordWordOutcome(
+      { en: cq.word, zh: cq.meaning, phonetic: cq.wordPhonetic },
+      correct ? 'correct' : 'wrong',
+    )
     this.totalAnswered++
     let score = 0
     let comboMult = 1
@@ -274,14 +353,11 @@ export class QuizEngine {
       this.wrongCount++
       this.wrongStreak++
       this.combo = 0
-      // 错词本（结算页回顾）
+      // 错词本（结算页回顾；v104 用 word/meaning/wordPhonetic 统一取值，
+      // 修 zh2en 时音标丢失的问题）
       if (this.currentQuestion && this.wrongWords.length < 30) {
         const q = this.currentQuestion
-        if (q.type === 'zh2en') {
-          this.wrongWords.push({ word: q.answerValue, meaning: q.content, phonetic: '' })
-        } else {
-          this.wrongWords.push({ word: q.content, meaning: q.answerValue, phonetic: q.phonetic || '' })
-        }
+        this.wrongWords.push({ word: q.word, meaning: q.meaning, phonetic: q.wordPhonetic })
       }
     }
     return { correct, score, combo: this.combo, comboMult, sunlightReward, wrongStreak: this.wrongStreak }
@@ -293,6 +369,9 @@ export class QuizEngine {
    */
   registerTimeout(): boolean {
     if (!this.currentQuestion) return false
+    // v104: 超时视为未掌握，回 1 号盒等待复现（不计入 wrongCount 的口径不变）
+    const tq = this.currentQuestion
+    recordWordOutcome({ en: tq.word, zh: tq.meaning, phonetic: tq.wordPhonetic }, 'timeout')
     this.timeoutCount++
     this.totalAnswered++
     this.combo = 0

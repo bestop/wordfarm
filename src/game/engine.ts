@@ -8,7 +8,7 @@ import {
   PERFORMANCE, QUIZ, SCORING, SUNLIGHT, ZOMBIE, ZOMBIE_TYPES, ZOMBIE_TYPE_WEIGHTS,
   type DifficultyKey, type PlantType, type ZombieType,
 } from './constants'
-import { FULL_WORD_BANK, WORD_BANK, TEXTBOOK_BANKS, type Word } from './words'
+import type { Word } from './words/meta'
 import { QuizEngine, type QuizQuestion, type WrongWordEntry } from './quizEngine'
 import { audioManager } from './audio'
 
@@ -187,7 +187,7 @@ export class GameEngine {
 
   quiz = new QuizEngine()
   cfg = DIFFICULTY_CONFIG.junior
-  wordBank: Word[] = WORD_BANK
+  wordBank: Word[] = []
 
   layout: Layout = emptyLayout()
 
@@ -219,6 +219,7 @@ export class GameEngine {
   // v90 同步小程序 v61: 护学限时加成 — 错分支预置 pending, 每题在 _nextQuestion 消费一次
   private pendingRecoveryBonusMs = 0
   private questionTimeBonusMs = 0
+  private spellBonusMs = 0 // v106: 拼写题额外限时（当前题）
   private sunVersion = 0
   private idSeq = 1
   private version = 0
@@ -236,17 +237,13 @@ export class GameEngine {
   }
 
   // ============ 初始化 ============
-  // 词池解析（v88 教材档）: custom → 导入词包；教材档 → 独立词池整库出题（与小程序同机制）；
-  //   ket/pet → 基础+考试全量池；其余核心档 → 基础库
-  init(difficulty: DifficultyKey, customWords?: Word[]) {
+  // v105: 词池由调用方经 words.resolveWordBank 按需加载后传入，
+  // 引擎本身不再静态引用任何词库数据（首屏包不含词条）
+  init(difficulty: DifficultyKey, wordBank: Word[]) {
     const cfg = DIFFICULTY_CONFIG[difficulty] || DIFFICULTY_CONFIG.junior
     this.cfg = cfg
     this.difficulty = difficulty
-    this.wordBank =
-      difficulty === 'custom' && customWords && customWords.length >= 8
-        ? customWords
-        : (TEXTBOOK_BANKS as Record<string, Word[] | undefined>)[difficulty] ??
-          (difficulty === 'ket' || difficulty === 'pet' ? FULL_WORD_BANK : WORD_BANK)
+    this.wordBank = wordBank
 
     this.phase = 'ready'
     this.score = 0
@@ -291,6 +288,7 @@ export class GameEngine {
     this.questionDeadline = 0
     this.pendingRecoveryBonusMs = 0
     this.questionTimeBonusMs = 0
+    this.spellBonusMs = 0
     this.levelTimeMs = this._computeLevelTimeMs()
 
     this.quiz.setWordBank(this.wordBank)
@@ -354,7 +352,7 @@ export class GameEngine {
       question: this.quiz.getCurrent(),
       quizRemainMs: this.questionDeadline ? Math.max(0, this.questionDeadline - Date.now()) : null,
       // v90: 有效限时 = 基础限时 + 护学加成（页面倒计时条满格基准随之放大，对齐小程序 getQuizTimeLimit）
-      quizTimeLimit: this.questionTimeLimit + this.questionTimeBonusMs,
+      quizTimeLimit: this.questionTimeLimit + this.questionTimeBonusMs + this.spellBonusMs,
       feedback: this.feedback && this.feedback.until > Date.now() ? this.feedback : null,
       banner: this.banner && this.banner.until > Date.now() ? this.banner : null,
       wrongStreak: this.wrongStreak,
@@ -420,12 +418,23 @@ export class GameEngine {
     this.questionTimeBonusMs = this.pendingRecoveryBonusMs || 0
     this.pendingRecoveryBonusMs = 0
     const q = this.quiz.generateQuestion(this.cfg.difficultyWeights)
+    // v106: 拼写题拼字母耗时，限时额外放宽
+    this.spellBonusMs = q?.type === 'spell' ? QUIZ.SPELL.TIME_BONUS_MS : 0
     this.questionDeadline = q
-      ? Date.now() + this.questionTimeLimit + this.questionTimeBonusMs
+      ? Date.now() + this.questionTimeLimit + this.questionTimeBonusMs + this.spellBonusMs
       : 0
   }
 
   answerQuiz(optionIndex: number, expectedQuestionId?: number) {
+    return this._answerWith(() => this.quiz.answer(optionIndex), expectedQuestionId)
+  }
+
+  /** v106: 拼写题作答（与选择题共用同一结算/惩罚/护学流程） */
+  answerSpelling(text: string, expectedQuestionId?: number) {
+    return this._answerWith(() => this.quiz.answerSpelling(text), expectedQuestionId)
+  }
+
+  private _answerWith(settle: () => ReturnType<QuizEngine['answer']>, expectedQuestionId?: number) {
     if (this.phase !== 'playing' || !this.quiz.getCurrent()) {
       return { correct: false, score: 0, combo: 0, sunlightReward: 0, comboMult: 1, wrongStreak: 0 }
     }
@@ -437,7 +446,7 @@ export class GameEngine {
     }
     // v90 对齐小程序 v61: 答题前留底连错计数（护学回归认可需要「之前」的值）
     const prevWrongStreak = this.quiz.wrongStreak
-    const result = this.quiz.answer(optionIndex)
+    const result = settle()
     // v91: 同题重复点击透传 —— 引擎层守卫拦截的重复作答不结算/不惩罚/不换题
     //   （否则会走下方错分支: 连错恰 2 时误触发僵尸加速 + 无谓跳题）
     if (result.duplicate) {
