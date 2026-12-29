@@ -1,17 +1,16 @@
-// utils/avatarPainter.js - 角色真实形象头像生成（v90 精准复刻版）
-// 目标：商店栏头像与游戏内 Canvas 角色 / 角色图鉴 1:1 同源 ——
-//   不再用 CSS 简化图形近似，而是直接复用 renderer 的植物矢量绘制管线
-//   （与附图角色形象同一份源码），离屏渲染后输出 dataURL 供 <image> 使用。
-// 设计规格（与角色图鉴卡一致）：
+// utils/avatarPainter.js - 角色真实形象头像生成（v114 毛绒风）
+// 目标：商店栏头像与游戏内 Canvas 毛绒角色 1:1 同源 ——
+//   直接复用 plantPainter.drawPlantArt（与网页版 PlantAvatar 同一套毛绒绘制），
+//   离屏渲染后输出 dataURL 供 <image> 使用。
+// 设计规格（与网页版 PlantAvatar 一致）：
 //   · 96×96 逻辑像素（@2x 超采样输出 192×192 PNG）
 //   · 圆形头像盘 = 本命柔色底 + 左上柔光 + 白描边环
-//   · 角色按游戏内标准待机姿态绘制（wobble=0 / 满血无血条 / 无后坐力）
+//   · 角色按标准待机姿态绘制（满血无血条 / 无引信火花）
 // 兜底：任一环节失败返回 ''，商店栏回退旧 CSS 头像（game.wxml wx:else）
 const { PLANT_TYPES } = require('./constants.js');
-const { pathManager } = require('./pathManager.js');
-const { renderer } = require('./renderer.js');
+const { drawPlantArt } = require('./plantPainter.js');
 
-// 头像盘底色（与角色图鉴卡 cardbg 同源，本命色系柔化）
+// 头像盘底色（与网页版 PlantAvatar AVATAR_BG 同源，本命色系柔化）
 const AVATAR_BG = {
   sunflower: '#FFF3C4',
   shooter: '#E7F6D2',
@@ -23,7 +22,21 @@ const AVATAR_BG = {
 };
 
 const SIZE = 96;      // 头像逻辑边长
-const CHAR_R = 22;    // 角色头部基准半径（r = size*0.78*0.42 换算反向取值）
+const CHAR_R = 24;    // 角色基准半径（与网页版 size*0.25 一致）
+
+function makeCanvas(w, h) {
+  if (typeof wx !== 'undefined' && wx.createOffscreenCanvas) {
+    try {
+      return wx.createOffscreenCanvas({ type: '2d', width: w, height: h });
+    } catch (e) { /* fallback */ }
+  }
+  if (typeof OffscreenCanvas !== 'undefined') {
+    try {
+      return new OffscreenCanvas(w, h);
+    } catch (e) { /* fallback */ }
+  }
+  return null;
+}
 
 /**
  * 生成单个植物头像 dataURL
@@ -33,9 +46,9 @@ const CHAR_R = 22;    // 角色头部基准半径（r = size*0.78*0.42 换算反
 function buildPlantAvatar(type) {
   try {
     const def = PLANT_TYPES[type];
-    if (!def || !wx.createOffscreenCanvas) return '';
+    if (!def) return '';
     const SS = 2;
-    const canvas = wx.createOffscreenCanvas({ type: '2d', width: SIZE * SS, height: SIZE * SS });
+    const canvas = makeCanvas(SIZE * SS, SIZE * SS);
     if (!canvas || !canvas.getContext || typeof canvas.toDataURL !== 'function') return '';
     const ctx = canvas.getContext('2d');
     if (!ctx) return '';
@@ -56,47 +69,21 @@ function buildPlantAvatar(type) {
     ctx.fill();
     ctx.clip();
 
-    // ===== 2) 真实角色：临时放大 pathManager 格子 → renderer._drawPlant 原样绘制 =====
-    //   _drawPlant 尺寸来自 getCellSize()（cell*0.78*0.42 = r），
-    //   快照/恢复三件套避免污染游戏画布几何缓存（v66 pathManager 单例）
-    const saved = {
-      canvasSize: pathManager.canvasSize,
-      bounds: pathManager._bounds,
-      cell: pathManager._cell
-    };
-    // 反解 GRID 比例：cellW = 0.28W · cellH = 0.174H → min(cell) = CHAR_R/0.3276
-    const cell = CHAR_R / 0.3276;
-    pathManager.setCanvasSize(cell / 0.28, cell / 0.174);
-
+    // ===== 2) 毛绒角色：drawPlantArt 原点 = 植物中心（满血无血条）=====
     ctx.save();
-    ctx.translate(r, r + 1);   // 锚点 = 游戏内植物锚点（脚底上方），阴影落盘内
+    ctx.translate(r, r + 1);
     try {
-      renderer._drawPlant(ctx, {
-        def: def,
+      drawPlantArt(ctx, {
         type: type,
-        x: 0,
-        y: 0,
-        wobble: 0,             // 标准待机姿态（眨眼睁眼 / 无摇摆）
-        state: 'idle',
         health: def.health,
-        maxHealth: def.health, // 满血 → 无血条
-        shootFx: 0,            // 无后坐力
-        hitFlash: 0,
-        age: 999999,           // 跳过出场弹入
-        fuseTimer: 0,          // 樱桃无蓄力震动
-        chomperState: 'idle',
-        chomperBiteProgress: 0,
-        chomperSwallowProgress: 0,
-        sunCooldown: 0         // 无产阳光光环
-      });
+        maxHealth: def.health,
+        fuseTimer: 0,
+        chomperState: 'idle'
+      }, CHAR_R);
     } catch (e) {
-      // 单头像绘制失败：走兜底（清空画布，返回 ''）
       console.warn('[avatarPainter] 植物头像绘制失败:', type, e);
     }
     ctx.restore();
-    pathManager.canvasSize = saved.canvasSize;
-    pathManager._bounds = saved.bounds;
-    pathManager._cell = saved.cell;
     ctx.restore();             // 收起 clip
 
     // ===== 3) 白描边环（clip 外补画，盘缘干净利落）=====

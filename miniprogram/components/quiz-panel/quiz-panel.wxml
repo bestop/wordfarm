@@ -17,8 +17,35 @@
     <view wx:else class="question-empty">准备题目中...</view>
   </view>
 
+  <!-- 拼写区（spell 题：字母槽 + 字母块 + 退格/清空/检查） -->
+  <view wx:if="{{question && question.type === 'spell'}}" class="spell-area">
+    <view class="spell-slots">
+      <view
+        wx:for="{{spellSlots}}"
+        wx:key="index"
+        class="spell-slot {{item.char ? 'filled' : ''}}"
+        data-index="{{index}}"
+        bindtap="onTapSlot"
+      >{{item.char}}</view>
+    </view>
+    <view class="spell-tiles">
+      <view
+        wx:for="{{spellTiles}}"
+        wx:key="index"
+        class="spell-tile {{item.used ? 'used' : ''}}"
+        data-index="{{index}}"
+        bindtap="onTapTile"
+      >{{item.char}}</view>
+    </view>
+    <view class="spell-actions">
+      <view class="spell-btn spell-btn-ghost" bindtap="onSpellBack">⌫ 退格</view>
+      <view class="spell-btn spell-btn-ghost" bindtap="onSpellClear">清空</view>
+      <view class="spell-btn spell-btn-check {{spellReady ? '' : 'spell-btn-disabled'}}" bindtap="onSpellSubmit">检查 ✓</view>
+    </view>
+  </view>
+
   <!-- 选项区（占面板高度50%） -->
-  <view class="options-area">
+  <view wx:else class="options-area">
     <block wx:if="{{question && question.options}}">
       <view
         wx:for="{{question.options}}"

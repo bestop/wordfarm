@@ -1,0 +1,95 @@
+<!-- pages/report/report.wxml - 家长学习报告（与网页版 ParentReport 同结构） -->
+<scroll-view class="report-page" scroll-y>
+  <view class="report-inner">
+    <view class="report-title">📊 学习报告</view>
+
+    <view wx:if="{{empty}}" class="card empty-card">
+      <view class="empty-emoji">🌱</view>
+      <view class="empty-title">还没有学习记录</view>
+      <view class="empty-desc">玩一局之后，这里会显示掌握进度、待加强的词和近 7 天练习量。</view>
+    </view>
+
+    <block wx:else>
+      <!-- 概览 -->
+      <view class="overview">
+        <view class="overview-item">
+          <view class="overview-value">{{tracked}}</view>
+          <view class="overview-label">接触单词</view>
+        </view>
+        <view class="overview-item">
+          <view class="overview-value value-mastered">{{mastered}}</view>
+          <view class="overview-label">已掌握</view>
+        </view>
+        <view class="overview-item">
+          <view class="overview-value value-weak">{{weak}}</view>
+          <view class="overview-label">待加强</view>
+        </view>
+        <view class="overview-item">
+          <view class="overview-value value-accuracy">{{accuracyPct}}%</view>
+          <view class="overview-label">正确率</view>
+        </view>
+      </view>
+      <view class="summary-line">
+        累计答题 {{totalAnswered}} 次 · 共玩 {{totalGames}} 局 · 最高分 {{highestScore}}
+        <text wx:if="{{due > 0}}"> · 🔁 有 {{due}} 个词到期复习，开局会自动出现</text>
+      </view>
+
+      <!-- 掌握度分布 -->
+      <view class="card">
+        <view class="card-title">🌿 掌握度分布</view>
+        <view wx:for="{{boxRows}}" wx:key="label" class="box-row">
+          <view class="box-label">{{item.label}}</view>
+          <view class="box-track">
+            <view class="box-fill" style="width: {{item.pct}}%; background: {{item.color}};"></view>
+          </view>
+          <view class="box-count">{{item.count}}</view>
+        </view>
+        <view class="card-note">答对升一盒、答错回 1 号盒；盒子越高，复现间隔越长（5 分钟 → 21 天）。</view>
+      </view>
+
+      <!-- 近 7 天 -->
+      <view class="card">
+        <view class="card-title">
+          📅 近 7 天练习
+          <text class="card-title-sub">共答 {{weekAnswered}} 题<text wx:if="{{weekAnswered > 0}}">，正确率 {{weekAccuracyPct}}%</text></text>
+        </view>
+        <view class="week-chart">
+          <view wx:for="{{weekRows}}" wx:key="dateLabel" class="week-col">
+            <view class="week-count">{{item.answered}}</view>
+            <view class="week-bar-wrap">
+              <view class="week-bar {{item.isToday ? 'week-bar-today' : ''}}" style="height: {{item.pct}}%;"></view>
+            </view>
+            <view class="week-date {{item.isToday ? 'week-date-today' : ''}}">{{item.isToday ? '今天' : item.dateLabel}}</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 待加强词 -->
+      <view wx:if="{{weakWords.length}}" class="card">
+        <view class="card-title">🎯 待加强的词</view>
+        <view wx:for="{{weakWords}}" wx:key="en" class="word-row">
+          <view class="word-main">
+            <text class="word-en">{{item.en}}</text>
+            <text wx:if="{{item.phonetic}}" class="word-phonetic">/{{item.phonetic}}/</text>
+            <text class="word-meaning">{{item.meaning}}</text>
+          </view>
+          <view class="word-meta">错 {{item.wrong + item.timeout}} 次 · {{item.box}} 号盒</view>
+        </view>
+        <view class="card-note">这些词会在之后的对局里自动复现，答对几次就能升盒。</view>
+      </view>
+
+      <!-- 最近掌握 -->
+      <view wx:if="{{masteredWords.length}}" class="card">
+        <view class="card-title">🏆 最近掌握</view>
+        <view wx:for="{{masteredWords}}" wx:key="en" class="word-row">
+          <view class="word-main">
+            <text class="word-en">{{item.en}}</text>
+            <text wx:if="{{item.phonetic}}" class="word-phonetic">/{{item.phonetic}}/</text>
+            <text class="word-meaning">{{item.meaning}}</text>
+          </view>
+          <view class="word-meta word-meta-mastered">{{item.box}} 号盒</view>
+        </view>
+      </view>
+    </block>
+  </view>
+</scroll-view>

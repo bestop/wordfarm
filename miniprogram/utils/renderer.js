@@ -9,6 +9,11 @@ const { fpsMonitor } = require('./fpsMonitor.js');
 // v55 拆分: roundRect 兼容函数移至 canvasHelpers.js, 僵尸离屏插画移至 zombiePainter.js
 const { safeRoundRect } = require('./canvasHelpers.js');
 const zombiePainter = require('./zombiePainter.js');
+// v114 毛绒同步：plush 原语 + 植物毛绒画家（同事并行新建；缺失时降级旧矢量画法，不阻塞游戏）
+let plush = null;
+let plantPainter = null;
+try { plush = require('./plush.js'); } catch (e) { plush = null; }
+try { plantPainter = require('./plantPainter.js'); } catch (e) { plantPainter = null; }
 
 /**
  * 渲染器类
@@ -275,6 +280,11 @@ class Renderer {
     this.imageCache = {};      // 图片缓存 {iconPath: Image}
     this.particles = [];      // 粒子系统
     this.renderErrorCount = 0; // 渲染错误计数（连续错误则降级）
+    // v114 毛绒精灵缓存：植物按 类型/状态/血量档，僵尸按 类型/行走帧
+    this._plantSpriteCache = {};
+    this._zombieSpriteCache = {};
+    this._lastDefenseLines = null; // 防线变化检测（篱笆门受击晃动）
+    this._gateHitAt = 0;
     // 挂设计 tokens
     this.T = RENDER_TOKENS;
     // 当前绘制基准半径（植物 r / 僵尸 UNIT），_strokeW 依赖
@@ -366,15 +376,9 @@ class Renderer {
   _buildOffscreenCache() {
     // 背景（失败返回 null，主循环会降级为实时绘制）
     this.offscreenCache.background = this._renderBackgroundToOffscreen();
-    // 三种僵尸（每种独立 try-catch，互不影响）
-    Object.keys(ZOMBIE_TYPES).forEach(type => {
-      try {
-        this.offscreenCache['zombie_' + type] = this._renderZombieToOffscreen(type);
-      } catch (err) {
-        console.warn('[Renderer] 僵尸离屏渲染失败:', type, err);
-        this.offscreenCache['zombie_' + type] = null;
-      }
-    });
+    // v114: 僵尸改毛绒双帧懒加载（_getZombieSprite 按需生成），此处不再预渲染
+    this._plantSpriteCache = {};
+    this._zombieSpriteCache = {};
   }
 
   /**
@@ -405,10 +409,11 @@ class Renderer {
   }
 
   /**
-   * 离屏渲染：背景（天空+草地+路径）
+   * 离屏渲染：背景（v114 毛绒场景竖版适配）
+   * 天空 spawn 区 + 顶部树篱远景 + 棋盘割草纹草坪 + 车道土路痕 + 底部奶油篱笆
+   * （中央篱笆门由 render 每帧动态绘制，带防线裂纹/受击晃动）
    */
   _renderBackgroundToOffscreen() {
-    // v6 修复 (Task 11 F28): 删除死变量 size（函数体全程用 this.width/this.height）
     const canvas = wx.createOffscreenCanvas ? wx.createOffscreenCanvas({
       type: '2d',
       width: this.width * this.dpr,
@@ -416,128 +421,377 @@ class Renderer {
     }) : null;
     if (!canvas) return null;
     const ctx = canvas.getContext('2d');
-    const W = this.width * this.dpr;
-    const H = this.height * this.dpr;
     ctx.scale(this.dpr, this.dpr);
-
-    // 天空渐变（v65 缤纷晴空：鲜亮蓝天 → 云白 → 暖阳地平线）
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, this.height);
-    skyGrad.addColorStop(0, '#9ED9FF');
-    skyGrad.addColorStop(0.5, '#C9EEFF');
-    skyGrad.addColorStop(1, '#FFF6CF');
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, this.width, this.height);
-
-    // 远山（v65 青翠丘陵，替换旧薰衣草紫）
-    ctx.fillStyle = 'rgba(150, 214, 130, 0.70)';
-    ctx.beginPath();
-    ctx.moveTo(0, this.height * 0.4);
-    ctx.quadraticCurveTo(this.width * 0.25, this.height * 0.25, this.width * 0.5, this.height * 0.4);
-    ctx.quadraticCurveTo(this.width * 0.75, this.height * 0.55, this.width, this.height * 0.35);
-    ctx.lineTo(this.width, this.height);
-    ctx.lineTo(0, this.height);
-    ctx.closePath();
-    ctx.fill();
-
-    // 草地渐变（v65 鲜嫩草甸，饱和度提升）
-    const grassGrad = ctx.createLinearGradient(0, this.height * 0.65, 0, this.height);
-    grassGrad.addColorStop(0, '#C9F09A');
-    grassGrad.addColorStop(1, '#7FCB54');
-    ctx.fillStyle = grassGrad;
-    ctx.beginPath();
-    ctx.moveTo(0, this.height * 0.7);
-    ctx.quadraticCurveTo(this.width * 0.5, this.height * 0.65, this.width, this.height * 0.7);
-    ctx.lineTo(this.width, this.height);
-    ctx.lineTo(0, this.height);
-    ctx.closePath();
-    ctx.fill();
-
-    // 网格（3 行 × 5 列，植物放置区）
-    this._drawGrid(ctx);
-
-    // 终点房子（底部居中）
-    this._drawHouse(ctx, this.width / 2, this.height - 10);
-
+    this._drawSceneBackground(ctx);
     return canvas;
   }
 
-  /**
-   * 绘制网格（3 行车道 × 5 列槽位）
-   */
-  _drawGrid(ctx) {
+  /** 确定性伪随机（背景纹理每次一致，避免闪烁） */
+  _seededRand(seed) {
+    let s = seed % 2147483646 + 1;
+    return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  }
+
+  /** v114 毛绒场景背景（离屏与实时降级共用） */
+  _drawSceneBackground(ctx) {
+    const W = this.width, H = this.height;
     const b = pathManager.getGridBounds();
     const cs = pathManager.getCellSize();
-    ctx.save();
-    // v6 修复 (Task 12): 网格行列硬编码 → GRID.ROWS / GRID.COLS
-    for (let lane = 0; lane < GRID.ROWS; lane++) {
+    const rand = this._seededRand(20261229);
+
+    // 天空（顶部 spawn 区，柔和晴空）
+    const sky = ctx.createLinearGradient(0, 0, 0, b.top + cs.h * 0.6);
+    sky.addColorStop(0, '#A8DCF7');
+    sky.addColorStop(1, '#E4F6FD');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // 草坪底（全场，棋盘格之下）
+    const lawn = ctx.createLinearGradient(0, b.top, 0, H);
+    lawn.addColorStop(0, '#A9DE74');
+    lawn.addColorStop(1, '#8CCB5C');
+    ctx.fillStyle = lawn;
+    ctx.fillRect(0, b.top - 6, W, H - b.top + 6);
+
+    // 棋盘割草纹（网格区 + 左右边距延伸，清爽低对比）
+    for (let lane = -1; lane <= GRID.ROWS; lane++) {
       for (let slot = 0; slot < GRID.COLS; slot++) {
-        const x = b.left + lane * cs.w;
-        const y = b.top + slot * cs.h;
-        ctx.fillStyle = (lane + slot) % 2 === 0
-          ? 'rgba(255,255,255,0.22)'
-          : 'rgba(88, 152, 38, 0.16)';
-        ctx.fillRect(x, y, cs.w, cs.h);
+        if ((lane + slot) % 2 !== 0) continue;
+        ctx.fillStyle = 'rgba(255,255,255,0.13)';
+        ctx.fillRect(b.left + lane * cs.w, b.top + slot * cs.h, cs.w, cs.h);
       }
     }
-    // 网格线
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-    ctx.lineWidth = 2;
+    // 车道景深：越靠底部（近房子）略暖
+    const depth = ctx.createLinearGradient(0, b.top, 0, b.bottom);
+    depth.addColorStop(0, 'rgba(70,130,80,0.10)');
+    depth.addColorStop(0.55, 'rgba(70,130,80,0)');
+    depth.addColorStop(1, 'rgba(255,240,180,0.10)');
+    ctx.fillStyle = depth;
+    ctx.fillRect(0, b.top, W, b.bottom - b.top);
+
+    // 车道土路痕（每条车道中央踩踏带 + 石子，僵尸来向）
+    for (let lane = 0; lane < GRID.ROWS; lane++) {
+      const cx = b.left + (lane + 0.5) * cs.w;
+      const tw = cs.w * 0.52;
+      const road = ctx.createLinearGradient(cx - tw / 2, 0, cx + tw / 2, 0);
+      road.addColorStop(0, 'rgba(216,190,145,0)');
+      road.addColorStop(0.5, 'rgba(216,190,145,0.34)');
+      road.addColorStop(1, 'rgba(216,190,145,0)');
+      ctx.fillStyle = road;
+      ctx.fillRect(cx - tw / 2, b.top, tw, b.bottom - b.top);
+      // 石子与脚印（稀疏）
+      for (let i = 0; i < 16; i++) {
+        const px = cx + (rand() - 0.5) * tw * 0.8;
+        const py = b.top + rand() * (b.bottom - b.top);
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(190,165,125,0.5)' : 'rgba(240,226,195,0.55)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, 2.5 + rand() * 3, 1.6 + rand() * 1.8, rand() * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 少量草叶簇 + 野花（v111 减量版：清爽不抢角色）
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 46; i++) {
+      const gx = rand() * W;
+      const gy = b.top + 6 + rand() * (b.bottom - b.top - 10);
+      ctx.strokeStyle = rand() > 0.5 ? 'rgba(84,160,64,0.30)' : 'rgba(200,242,155,0.34)';
+      ctx.lineWidth = 1.6;
+      for (const dx of [-3, 0, 3]) {
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.quadraticCurveTo(gx + dx * 0.6, gy - 3.5, gx + dx, gy - 5 - rand() * 3);
+        ctx.stroke();
+      }
+    }
+    const petalColors = ['#F8BBD0', '#FFF59D', '#FFFFFF', '#CE93D8'];
+    for (let i = 0; i < 7; i++) {
+      const fx = 14 + rand() * (W - 28);
+      const fy = b.top + 14 + rand() * (b.bottom - b.top - 24);
+      const petal = petalColors[Math.floor(rand() * petalColors.length)];
+      ctx.fillStyle = petal;
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(fx + Math.cos(a) * 3, fy + Math.sin(a) * 3, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#FFD54F';
+      ctx.beginPath();
+      ctx.arc(fx, fy, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.lineCap = 'butt';
+
+    // 网格弱线（仅车道分界，槽位线更淡）
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = 1.5;
     for (let lane = 0; lane <= GRID.ROWS; lane++) {
       ctx.beginPath();
       ctx.moveTo(b.left + lane * cs.w, b.top);
       ctx.lineTo(b.left + lane * cs.w, b.bottom);
       ctx.stroke();
     }
-    for (let slot = 0; slot <= 5; slot++) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    for (let slot = 0; slot <= GRID.COLS; slot++) {
       ctx.beginPath();
       ctx.moveTo(b.left, b.top + slot * cs.h);
       ctx.lineTo(b.right, b.top + slot * cs.h);
       ctx.stroke();
     }
-    ctx.restore();
+
+    // 顶部树篱远景（spawn 区下沿，僵尸从树篱后走出）
+    this._drawHedge(ctx, b.top + 2);
+
+    // 底部奶油篱笆（中央留门洞，门叶动态绘制）
+    this._drawFence(ctx);
+  }
+
+  /** 顶部树篱 + 苹果点缀 */
+  _drawHedge(ctx, baseY) {
+    const W = this.width;
+    const rand = this._seededRand(777);
+    for (let x = -10; x < W + 20; x += 34) {
+      const r = 20 + rand() * 12;
+      const cy = baseY - r * 0.35 + rand() * 6;
+      const g = ctx.createRadialGradient(x - r * 0.3, cy - r * 0.4, 2, x, cy, r * 1.25);
+      g.addColorStop(0, '#9BD67E');
+      g.addColorStop(0.6, '#6FB457');
+      g.addColorStop(1, '#4E8F3E');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (rand() > 0.55) {
+        ctx.fillStyle = rand() > 0.5 ? '#F48FB1' : '#FFF59D';
+        ctx.beginPath();
+        ctx.arc(x + (rand() - 0.5) * r, cy - rand() * r * 0.5, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  /** 篱笆门几何（底部中央） */
+  _gateGeom() {
+    const b = pathManager.getGridBounds();
+    const gateW = Math.min(120, this.width * 0.34);
+    const gateH = Math.min(58, Math.max(42, this.height * 0.075));
+    return {
+      x: this.width / 2 - gateW / 2,
+      y: this.height - gateH - 2,
+      w: gateW,
+      h: gateH,
+      fenceY: this.height - gateH * 0.78,
+      gridBottom: b.bottom
+    };
+  }
+
+  /** 底部奶油圆头篱笆（与 web v112 同款：奶油桩 + 鼠尾草横梁 + 缝线 + 红球柱头） */
+  _drawFence(ctx) {
+    const W = this.width;
+    const g = this._gateGeom();
+    const ph = g.h * 0.78;
+    const y0 = g.fenceY;
+    // 地面柔影
+    ctx.fillStyle = 'rgba(80,120,60,0.18)';
+    ctx.fillRect(0, y0 + ph, W, 5);
+    // 横梁（门洞处断开）
+    ctx.fillStyle = '#A9C79B';
+    for (const seg of [[0, g.x - 4], [g.x + g.w + 4, W]]) {
+      for (const ry of [y0 + ph * 0.3, y0 + ph * 0.7]) {
+        ctx.beginPath();
+        safeRoundRect(ctx, seg[0], ry, seg[1] - seg[0], 5.5, 2.75);
+        ctx.fill();
+      }
+    }
+    // 圆头桩
+    for (let x = 6; x < W - 8; x += 21) {
+      if (x + 11 > g.x - 6 && x < g.x + g.w + 6) continue;
+      const pw = 11;
+      const grad = ctx.createLinearGradient(x, 0, x + pw, 0);
+      grad.addColorStop(0, '#FFF9EC');
+      grad.addColorStop(0.65, '#FBEED3');
+      grad.addColorStop(1, '#EDD6AE');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(x, y0 + ph);
+      ctx.lineTo(x, y0 + pw / 2);
+      ctx.arc(x + pw / 2, y0 + pw / 2, pw / 2, Math.PI, 0);
+      ctx.lineTo(x + pw, y0 + ph);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(190,155,105,0.45)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.save();
+      ctx.strokeStyle = 'rgba(190,155,105,0.5)';
+      ctx.setLineDash([3.5, 3.5]);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + pw / 2, y0 + 8);
+      ctx.lineTo(x + pw / 2, y0 + ph - 4);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // 门洞两侧立柱 + 红圆球柱头
+    for (const px of [g.x - 13, g.x + g.w]) {
+      const grad = ctx.createLinearGradient(px, 0, px + 13, 0);
+      grad.addColorStop(0, '#FFF9EC');
+      grad.addColorStop(1, '#E8CEA4');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      safeRoundRect(ctx, px, y0 - 5, 13, ph + 5, 4);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(190,155,105,0.5)';
+      ctx.stroke();
+      ctx.fillStyle = '#D95F4B';
+      ctx.beginPath();
+      ctx.arc(px + 6.5, y0 - 9, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath();
+      ctx.arc(px + 4.5, y0 - 11, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   /**
-   * 绘制小房子（终点）
+   * 中央篱笆门（每帧动态：奶油漆面 + 鼠尾草 Z 撑 + 毛毡爱心补丁）
+   * 防线裂纹随 defenseLines 递减；防线被突破瞬间受击晃动
    */
-  _drawHouse(ctx, cx, by) {
-    const w = 90, h = 70;
+  _drawGate(ctx, gameState) {
+    const g = this._gateGeom();
+    const defense = gameState && gameState.defenseLines != null ? gameState.defenseLines : 3;
+    const now = Date.now();
+    if (this._lastDefenseLines != null && defense < this._lastDefenseLines) {
+      this._gateHitAt = now;
+    }
+    this._lastDefenseLines = defense;
+
     ctx.save();
-    ctx.translate(cx, by);
-    // 屋顶（v65 农舍珊瑚红瓦）
-    ctx.fillStyle = '#FF6B57';
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 3;
+    // 受击晃动（绕门底中点衰减摇摆）
+    const since = now - this._gateHitAt;
+    if (this._gateHitAt && since < 650) {
+      const k = Math.pow(1 - since / 650, 2);
+      ctx.translate(this.width / 2, g.y + g.h);
+      ctx.rotate(Math.sin(since * 0.05) * 0.045 * k);
+      ctx.translate(-this.width / 2, -(g.y + g.h));
+    }
+    const { x, y, w, h } = g;
+    // 门叶底（奶油漆面，上亮下暗）
+    const grad = ctx.createLinearGradient(0, y, 0, y + h);
+    grad.addColorStop(0, '#FBF0D2');
+    grad.addColorStop(1, '#EFD9AC');
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(-w / 2 - 6, -h * 0.4);
-    ctx.lineTo(0, -h * 0.9);
-    ctx.lineTo(w / 2 + 6, -h * 0.4);
-    ctx.closePath();
+    safeRoundRect(ctx, x, y, w, h, 7);
     ctx.fill();
+    ctx.strokeStyle = '#B98F5F';
+    ctx.lineWidth = 2;
     ctx.stroke();
-    // 屋身
-    ctx.fillStyle = '#FFFFFF';
+    // 竖板（交替奶油色 + 板缝）
+    const pn = 5;
+    const pw = w / pn;
+    for (let i = 0; i < pn; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(247,231,194,0.85)' : 'rgba(239,217,172,0.85)';
+      ctx.fillRect(x + i * pw + 1.5, y + 3, pw - 3, h - 6);
+    }
+    // Z 撑（鼠尾草绿横梁 + 斜撑 + 缝线）
+    ctx.strokeStyle = '#8FB573';
+    ctx.lineWidth = Math.max(5, w * 0.07);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    safeRoundRect(ctx, -w / 2, -h * 0.4, w, h * 0.4, 6);
-    ctx.fill();
+    ctx.moveTo(x + w * 0.08, y + h * 0.18);
+    ctx.lineTo(x + w * 0.92, y + h * 0.18);
+    ctx.moveTo(x + w * 0.9, y + h * 0.2);
+    ctx.lineTo(x + w * 0.1, y + h * 0.8);
+    ctx.moveTo(x + w * 0.08, y + h * 0.82);
+    ctx.lineTo(x + w * 0.92, y + h * 0.82);
     ctx.stroke();
-    // 门
-    ctx.fillStyle = '#FFDAC1';
+    ctx.save();
+    ctx.strokeStyle = 'rgba(90,125,70,0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 4]);
     ctx.beginPath();
-    ctx.arc(0, -2, 10, Math.PI, 0);
-    ctx.rect(-10, -2, 20, 12);
-    ctx.fill();
-    // 窗
-    ctx.fillStyle = '#8EDCFF';
-    ctx.beginPath();
-    ctx.arc(-25, -10, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(25, -10, 6, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(x + w * 0.1, y + h * 0.82);
+    ctx.lineTo(x + w * 0.9, y + h * 0.82);
     ctx.stroke();
     ctx.restore();
+    ctx.lineCap = 'butt';
+    // 合页（深绿 + 奶油铆钉）
+    for (const hy of [0.16, 0.68]) {
+      ctx.fillStyle = '#6E9457';
+      ctx.beginPath();
+      safeRoundRect(ctx, x - 4, y + h * hy, w * 0.3, h * 0.14, 3);
+      ctx.fill();
+      ctx.fillStyle = '#F3E4C0';
+      for (const rx of [0.04, 0.16]) {
+        ctx.beginPath();
+        ctx.arc(x + w * rx, y + h * (hy + 0.07), 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // 毛毡爱心补丁（粉心 + 白虚线缝边）
+    const heartX = x + w * 0.34;
+    const heartY = y + h * 0.36;
+    ctx.fillStyle = '#F28BA8';
+    this._drawHeartShape(ctx, heartX, heartY, Math.min(11, h * 0.2));
+    ctx.fill();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 1.3;
+    ctx.setLineDash([3, 2.6]);
+    ctx.lineCap = 'round';
+    this._drawHeartShape(ctx, heartX, heartY, Math.min(8.4, h * 0.155));
+    ctx.stroke();
+    ctx.restore();
+    // 金色圆环把手
+    const ringX = x + w * 0.88;
+    const ringY = y + h * 0.5;
+    ctx.fillStyle = '#8A6244';
+    ctx.beginPath();
+    ctx.arc(ringX, ringY - 6, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#E8B93C';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(ringX, ringY + 2, 6.5, 0, Math.PI * 2);
+    ctx.stroke();
+    // 防线裂纹（defenseLines 2→1 条，1→3 条，与 web 一致）
+    const crackCount = defense >= 3 ? 0 : defense === 2 ? 1 : 3;
+    const cracks = [
+      [[0.62, 0.1], [0.58, 0.34], [0.66, 0.52], [0.6, 0.78]],
+      [[0.24, 0.55], [0.3, 0.72], [0.24, 0.92]],
+      [[0.82, 0.3], [0.76, 0.48], [0.84, 0.66]]
+    ];
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let c = 0; c < crackCount; c++) {
+      ctx.beginPath();
+      cracks[c].forEach(([u, v], i) => {
+        const cx = x + w * u, cy = y + h * v;
+        if (i === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
+      });
+      ctx.strokeStyle = 'rgba(120,85,55,0.85)';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    ctx.restore();
+  }
+
+  /** 兼容旧调用：网格已并入 _drawSceneBackground */
+  _drawGrid(ctx) {
+    this._drawSceneBackground(ctx);
+  }
+
+  /** 兼容旧调用：房子已改为篱笆+门（_drawFence/_drawGate） */
+  _drawHouse(ctx) {
+    this._drawFence(ctx);
   }
 
   /**
@@ -545,10 +799,35 @@ class Renderer {
    * - 表情严格对齐 _drawCuteFace 比例，确保僵尸与植物表情一致
    * - 高清化：按 dpr × SUPERSAMPLE=2 超采样，drawImage 时自动 downscale，各机型清晰锐利
    */
-  _renderZombieToOffscreen(type) {
-    // v55 拆分: 僵尸离屏插画(原 1083 行单函数)移至 utils/zombiePainter.js
-    // 纯代码搬运 — ctx 调用轨迹与拆分前逐条一致(trace 比对验证)
-    return zombiePainter.renderZombieToOffscreen(type, this);
+  _renderZombieToOffscreen(type, pose) {
+    // v114 对接同事新 API: renderZombieToOffscreen(type, dpr, pose) -> {canvas,size}|null
+    // 兼容旧签名 (type, renderer) -> canvas：按返回值形状识别
+    try {
+      const out = zombiePainter.renderZombieToOffscreen(type, this.dpr || 1, pose || 0);
+      if (out && out.canvas) return out.canvas;
+      if (out && typeof out.getContext === 'function') return out;
+      // 新 API 返回 null 时再试旧签名兜底
+      const legacy = zombiePainter.renderZombieToOffscreen(type, this);
+      if (legacy && legacy.canvas) return legacy.canvas;
+      return legacy || null;
+    } catch (e) {
+      try {
+        const legacy = zombiePainter.renderZombieToOffscreen(type, this);
+        return (legacy && legacy.canvas) || legacy || null;
+      } catch (e2) {
+        return null;
+      }
+    }
+  }
+
+  /** v114 僵尸毛绒精灵缓存（类型 × 行走帧） */
+  _getZombieSprite(type, pose) {
+    const key = type + '-' + pose;
+    if (this._zombieSpriteCache[key] !== undefined) return this._zombieSpriteCache[key];
+    let spr = null;
+    try { spr = this._renderZombieToOffscreen(type, pose); } catch (e) { spr = null; }
+    this._zombieSpriteCache[key] = spr;
+    return spr;
   }
 
   /**
@@ -615,6 +894,9 @@ class Renderer {
         this._drawBackgroundRealtime(ctx);
       }
 
+      // 1.5 中央篱笆门（动态：防线裂纹/受击晃动；在角色下层，僵尸到门前压门）
+      try { this._drawGate(ctx, gameState); } catch (e) { /* 门绘制失败跳过 */ }
+
       // 2. 植物（绘制在僵尸下层）
       if (plants) {
         for (const p of plants) {
@@ -654,23 +936,7 @@ class Renderer {
    * 实时绘制背景（离屏缓存不可用时的降级方案）
    */
   _drawBackgroundRealtime(ctx) {
-    // 天空渐变（v65 与离屏版同步：缤纷晴空）
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, this.height);
-    skyGrad.addColorStop(0, '#9ED9FF');
-    skyGrad.addColorStop(0.5, '#C9EEFF');
-    skyGrad.addColorStop(1, '#FFF6CF');
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, this.width, this.height);
-    // 草地（v65 鲜嫩草甸）
-    const grassGrad = ctx.createLinearGradient(0, this.height * 0.7, 0, this.height);
-    grassGrad.addColorStop(0, '#C9F09A');
-    grassGrad.addColorStop(1, '#7FCB54');
-    ctx.fillStyle = grassGrad;
-    ctx.fillRect(0, this.height * 0.7, this.width, this.height * 0.3);
-    // 网格
-    try { this._drawGrid(ctx); } catch (e) { /* 网格绘制失败忽略 */ }
-    // 终点房子
-    try { this._drawHouse(ctx, this.width / 2, this.height - 10); } catch (e) { /* 忽略 */ }
+    try { this._drawSceneBackground(ctx); } catch (e) { /* 降级绘制失败忽略 */ }
   }
 
   /**
@@ -768,11 +1034,11 @@ class Renderer {
       }
     }
 
-    // 离屏图绘制
-    const cacheKey = 'zombie_' + zombie.type;
-    const cached = this.offscreenCache[cacheKey];
+    // v114 毛绒双帧离屏图（pose 随 wobble 交替摆臂迈步；体量与植物协调）
+    const pose = zombie.state === 'dying' ? 0 : (Math.floor(zombie.wobble / 2.2) % 2 === 0 ? 0 : 1);
+    const cached = this._getZombieSprite(zombie.type, pose);
     if (cached) {
-      const drawSize = r * 3.09;   // v96: 画布 2.8→3.6 等比放大（2.4×3.6/2.8），僵尸视觉尺寸不变
+      const drawSize = r * 3.4;   // 角色占画布高 ~62%，脚底落在 +1.05r 与阴影对齐
       ctx.drawImage(cached, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
     } else {
       // 兜底：实心圆
@@ -1009,6 +1275,49 @@ class Renderer {
   }
 
   /**
+   * v114 植物毛绒精灵（离屏缓存：类型/状态/血量档；每帧只做变换贴图）
+   * 对接同事 API: plantPainter.drawPlantArt(ctx, plant, r)，ctx 原点植物中心
+   * @returns {Object|null} 离屏 canvas（失败返回 null 走旧画法）
+   */
+  _getPlantSprite(plant, def) {
+    if (!plantPainter || typeof plantPainter.drawPlantArt !== 'function') return null;
+    if (!wx.createOffscreenCanvas) return null;
+    const hpBucket = plant.maxHealth > 0 && plant.health < plant.maxHealth
+      ? Math.round((plant.health / plant.maxHealth) * 10) : 10;
+    const variant = def.type === 'chomper' ? (plant.chomperState || 'idle')
+      : def.type === 'cherry' ? (plant.fuseTimer > 0 ? 'fuse' : 'idle') : 'idle';
+    const dprKey = Math.max(1, Math.round((this.dpr || 1) * 2));
+    const key = def.type + '-' + variant + '-' + hpBucket + '@' + dprKey;
+    if (this._plantSpriteCache[key]) return this._plantSpriteCache[key];
+    try {
+      const R = 90;
+      const size = R * 3.6;
+      const ss = Math.max(0.5, this.dpr || 1) * 2;
+      const canvas = wx.createOffscreenCanvas({
+        type: '2d',
+        width: Math.ceil(size * ss),
+        height: Math.ceil(size * ss)
+      });
+      if (!canvas) return null;
+      const c = canvas.getContext('2d');
+      if (!c) return null;
+      c.scale(ss, ss);
+      c.translate(size / 2, size * 0.56);
+      plantPainter.drawPlantArt(c, {
+        type: def.type,
+        health: plant.health,
+        maxHealth: plant.maxHealth,
+        fuseTimer: plant.fuseTimer || 0,
+        chomperState: plant.chomperState || 'idle'
+      }, R);
+      this._plantSpriteCache[key] = canvas;
+      return canvas;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
    * 绘制植物（矢量萌系造型 + 血条 + v64 动效层）
    * 七种植物：豌豆射手 / 坚果墙 / 寒冰射手 / 樱桃炸弹 / 食人花 / 向日葵 / 火焰射手
    * v64 动效层（纯视觉，全部从 plant 对象读状态，不改任何战斗逻辑）：
@@ -1080,8 +1389,16 @@ class Renderer {
     // 公共描边（与僵尸统一的萌系白描边，粗细按 r 动态计算）
     this._setStroke(ctx, T.COLORS.STROKE, swMain);
 
-    // 按类型绘制植物造型（v64: 统一传 plant 对象，各类型读取 shootFx/sunCooldown 画专属动效；
-    // v54 起 iconPath 已全数移除，删除不可达的图片分支，永远走矢量绘制）
+    // v114 毛绒精灵：plantPainter 可用时走离屏缓存贴图（血条已含在精灵内，
+    //   下方 mp 血条跳过）；模块缺失/生成失败降级旧矢量画法
+    const plushSpr = this._getPlantSprite(plant, def);
+    if (plushSpr) {
+      const R = r * 1.32;              // web 画家头部半径基准（头 ≈0.94R，整株约占格宽 82%）
+      const drawSize = R * 3.6;
+      ctx.drawImage(plushSpr, -drawSize / 2, -drawSize * 0.56, drawSize, drawSize);
+      ctx.restore();
+      return;
+    }
     switch (def.type) {
       case 'shooter':    this._drawShooter(ctx, r, def, plant); break;
       case 'wall':       this._drawWall(ctx, r, def, plant); break;
@@ -2531,50 +2848,43 @@ class Renderer {
    * v2: 火焰弹（type='fire'）使用多层火焰拖尾，区分穿透弹视觉
    */
   _drawProjectile(ctx, proj) {
-    ctx.save();
-    if (proj.type === 'fire') {
-      // 火焰弹：3 层渐变火焰球（外橙红 → 中橙 → 内黄白火芯）+ 拖尾火苗
-      const x = proj.x, y = proj.y, R = proj.radius;
-      // v6 修复 (Task 7-B F6)：植物水平射击，vy=0，应用 vx 计算拖尾偏移
-      const trailOff = -proj.vx * 0.025;
-      ctx.globalAlpha = 0.45;
-      ctx.fillStyle = this.T.COLORS.FIRE_FLAME;
-      ctx.beginPath();
-      ctx.ellipse(x + trailOff, y, R * 1.4, R * 1.0, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // 外层火焰球
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = this.T.COLORS.FIRE_BODY_DARK;
-      ctx.beginPath();
-      ctx.arc(x, y, R * 1.1, 0, Math.PI * 2);
-      ctx.fill();
-      // 中层橙
-      ctx.fillStyle = this.T.COLORS.FIRE_FLAME;
-      ctx.beginPath();
-      ctx.arc(x, y, R * 0.85, 0, Math.PI * 2);
-      ctx.fill();
-      // 内核亮黄
-      ctx.fillStyle = this.T.COLORS.FIRE_CORE;
-      ctx.beginPath();
-      ctx.arc(x, y, R * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      return;
+    // v114 毛绒子弹：绒球 + 缝线圈 + 拖尾（plush 缺失时降级旧画法）
+    if (plush && typeof plush.plushBall === 'function') {
+      try {
+        const x = proj.x, y = proj.y, R = proj.radius;
+        const pal = proj.type === 'ice'
+          ? { light: '#EAFBFF', mid: '#8ADCF2', dark: '#3E9AB8', stitch: 'rgba(70,150,185,0.6)' }
+          : proj.type === 'fire'
+            ? { light: '#FFD9A3', mid: '#F58A3C', dark: '#C94A1A', stitch: 'rgba(180,85,35,0.6)' }
+            : { light: '#D2F2A8', mid: '#7ED957', dark: '#4C9A34', stitch: 'rgba(62,120,40,0.6)' };
+        ctx.save();
+        // 拖尾（运动反向柔光）
+        const trailX = x - (proj.vx || 0) * 0.03;
+        const trailY = y - (proj.vy || 0) * 0.03;
+        ctx.globalAlpha = 0.32;
+        ctx.fillStyle = pal.mid;
+        ctx.beginPath();
+        ctx.ellipse(trailX, trailY, R * 1.15, R * 0.8, Math.atan2(proj.vy || 0, proj.vx || 1), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        plush.plushSeed(9900 + (proj.id || 0));
+        plush.plushBall(ctx, x, y, R * 1.12, R * 1.04, pal, { fur: R * 0.24 });
+        plush.stitchEllipse(ctx, x, y, R * 0.82, R * 0.74, pal.stitch, Math.max(1, R * 0.1));
+        ctx.restore();
+        return;
+      } catch (e) { /* 降级旧画法 */ }
     }
-    // 普通弹 / 冰弹：实心圆 + 拖尾
-    // 拖尾 (v6 修复 Task 7-B F6：用 vx 计算偏移)
+    ctx.save();
     ctx.globalAlpha = 0.35;
     ctx.fillStyle = proj.color;
     ctx.beginPath();
-    ctx.arc(proj.x - proj.vx * 0.02, proj.y, proj.radius * 0.8, 0, Math.PI * 2);
+    ctx.arc(proj.x - (proj.vx || 0) * 0.02, proj.y - (proj.vy || 0) * 0.02, proj.radius * 0.8, 0, Math.PI * 2);
     ctx.fill();
-    // 主体
     ctx.globalAlpha = 1;
     ctx.fillStyle = proj.color;
     ctx.beginPath();
     ctx.arc(proj.x, proj.y, proj.radius, 0, Math.PI * 2);
     ctx.fill();
-    // 高光
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.beginPath();
     ctx.arc(proj.x - proj.radius * 0.3, proj.y - proj.radius * 0.3, proj.radius * 0.3, 0, Math.PI * 2);

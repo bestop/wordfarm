@@ -208,6 +208,9 @@
   background: radial-gradient(circle at 35% 35%, #FFFBE0 0%, #FFD84D 55%, #FFA000 100%);
   box-shadow: 0 6rpx 14rpx rgba(255, 168, 0, 0.42), inset 0 -4rpx 10rpx rgba(180, 110, 10, 0.3), inset 0 4rpx 10rpx rgba(255,255,255,0.55);
   border: 2rpx solid rgba(255, 255, 255, 0.8);
+  /* v115 毛绒阳光：虚线缝边 */
+  outline: 3rpx dashed rgba(190, 135, 30, 0.55);
+  outline-offset: -10rpx;
 }
 .sun-emoji {
   font-size: 44rpx;

@@ -312,3 +312,93 @@
   60% { transform: translateX(-8rpx); }
   80% { transform: translateX(8rpx); }
 }
+
+/* ============ 拼写题（字母槽 + 字母块，糖果果冻同源） ============ */
+.spell-area {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6rpx 14rpx 14rpx;
+  box-sizing: border-box;
+}
+.spell-slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 10rpx;
+}
+.spell-slot {
+  width: 52rpx;
+  height: 60rpx;
+  margin: 0 4rpx 6rpx;
+  border-radius: 14rpx;
+  border: 3rpx dashed rgba(169, 136, 94, 0.45);
+  background: rgba(255, 255, 255, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+  font-weight: 900;
+  color: #7A4E22;
+  box-sizing: border-box;
+}
+.spell-slot.filled {
+  border: 3rpx solid #FFFFFF;
+  background: linear-gradient(180deg, #FFE9A3 0%, #FFD34D 100%);
+  box-shadow: 0 4rpx 0 rgba(200, 150, 20, 0.4), inset 0 3rpx 6rpx rgba(255, 255, 255, 0.85);
+}
+.spell-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 10rpx;
+}
+.spell-tile {
+  width: 64rpx;
+  height: 64rpx;
+  margin: 0 5rpx 8rpx;
+  border-radius: 16rpx;
+  border: 3rpx solid #FFFFFF;
+  background: linear-gradient(180deg, #FFFFFF 0%, #EAF7DC 100%);
+  box-shadow: 0 4rpx 0 rgba(126, 209, 62, 0.4), 0 8rpx 14rpx rgba(110, 150, 50, 0.14), inset 0 3rpx 6rpx rgba(255, 255, 255, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+  font-weight: 900;
+  color: #7A4E22;
+  box-sizing: border-box;
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+.spell-tile:active { transform: translateY(3rpx); }
+.spell-tile.used {
+  opacity: 0.28;
+  box-shadow: none;
+}
+.spell-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.spell-btn {
+  margin: 0 8rpx;
+  padding: 12rpx 30rpx;
+  border-radius: 999rpx;
+  border: 3rpx solid #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 900;
+  color: #7A4E22;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFF7EA 100%);
+  box-shadow: 0 4rpx 0 rgba(150, 110, 60, 0.2), inset 0 3rpx 6rpx rgba(255, 255, 255, 0.9);
+}
+.spell-btn:active { transform: translateY(3rpx); }
+.spell-btn-check {
+  color: #FFFFFF;
+  background: linear-gradient(180deg, #7EE0A8 0%, #3EC98C 100%);
+  box-shadow: 0 4rpx 0 rgba(43, 164, 126, 0.55), inset 0 3rpx 6rpx rgba(255, 255, 255, 0.5);
+  text-shadow: 0 1rpx 0 rgba(30, 120, 90, 0.5);
+}
+.spell-btn-disabled {
+  opacity: 0.45;
+}

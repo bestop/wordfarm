@@ -1386,3 +1386,86 @@
   0%, 100% { transform: translateY(0) rotate(-3deg); }
   50%      { transform: translateY(-5rpx) rotate(3deg); }
 }
+
+/* ============================================================
+   v114 毛绒首页：毛绒图标 / 吉祥物 / 缝线牌（与 web v114 同语言）
+   ============================================================ */
+/* 毛绒图标（dataURL image，尺寸对齐原 emoji 占位） */
+.plush-ico {
+  width: 40rpx;
+  height: 40rpx;
+  flex-shrink: 0;
+}
+.plush-ico--sm {
+  width: 34rpx;
+  height: 34rpx;
+}
+.plush-ico--lg {
+  width: 56rpx;
+  height: 56rpx;
+}
+.plush-ico--btn {
+  width: 44rpx;
+  height: 44rpx;
+  margin-right: 10rpx;
+  vertical-align: middle;
+}
+/* 缝线：虚线内描边（outline 不占布局，避免卡片高度跳动） */
+.plush-stitch {
+  outline: 3rpx dashed rgba(160, 125, 80, 0.4);
+  outline-offset: -9rpx;
+}
+.nav-title.plush-stitch {
+  outline-color: rgba(255, 255, 255, 0.65);
+}
+/* 难度胶囊缝线（选中态白圈保留，缝线退居内侧） */
+.diff-pill {
+  outline: 2.5rpx dashed rgba(255, 255, 255, 0.55);
+  outline-offset: -7rpx;
+}
+/* Hero 吉祥物三人组（横幅底部居中叠加，射手/坚果探头、向日葵 C 位） */
+.hero-mascots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 3;
+}
+.mascot {
+  border-radius: 50%;
+  border: 4rpx solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 10rpx 24rpx rgba(93, 64, 55, 0.25);
+  background: #FFF9EC;
+}
+.mascot--main {
+  width: 132rpx;
+  height: 132rpx;
+  z-index: 2;
+}
+.mascot--side {
+  width: 92rpx;
+  height: 92rpx;
+  margin-bottom: 6rpx;
+}
+.mascot--l {
+  margin-right: -18rpx;
+  transform: rotate(-6deg);
+}
+.mascot--r {
+  margin-left: -18rpx;
+  transform: rotate(6deg);
+}
+/* 奖励球礼物图标 */
+.fab-gift {
+  width: 72%;
+  height: 72%;
+}
+/* 开始按钮缝线 */
+.start-btn {
+  outline: 3rpx dashed rgba(255, 255, 255, 0.6);
+  outline-offset: -9rpx;
+}

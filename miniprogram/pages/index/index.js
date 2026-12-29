@@ -30,7 +30,11 @@ const audioManager = require('../../utils/audioManager.js');
 const storageManager = require('../../utils/storageManager.js');
 const { ASSET_KEYS } = require('../../utils/constants.js');
 const { rewardManager } = require('../../utils/rewardManager.js');
+const wordStats = require('../../utils/wordStats.js'); // 错词复现/学习报告数据
 const customWordPack = require('../../utils/customWordPack.js');
+// v114 毛绒首页：毛绒图标 dataURL + 吉祥物头像（生成失败回退 emoji/原图）
+const { buildIconDataURLs } = require('../../utils/plushIcons.js');
+const { buildPlantAvatars } = require('../../utils/avatarPainter.js');
 const { SH_GRADE_INFO, SHANGHAI_WORD_BANKS } = require('../../data/shanghaiWords.js');  // v82: 沪教版词库元信息
 const { PEP_GRADE_INFO, PEP_WORD_BANKS } = require('../../data/pepWords.js');          // v84: 人教版PEP词库元信息
 const { WY_GRADE_INFO, WY_WORD_BANKS } = require('../../data/wyWords.js');             // v86: 外研版词库元信息
@@ -63,7 +67,10 @@ Page({
     highestScore: 0,
     totalGames: 0,
     rewardPoints: 0,          // v32: 亲子积分（奖励中心入口）
+    dueReview: 0,             // 到期复习词数（学习报告入口角标，wxml 由首页同事接入）
     knowMoreVisible: false,   // v33: 「立即了解」玩法弹窗显隐
+    plushIcons: {},           // v114: 毛绒图标 {name: dataURL}（空则回退 emoji）
+    mascots: {},              // v114: 吉祥物头像 {sunflower/shooter/wall: dataURL}
 
     // 自定义导航栏（v71：仅居中木牌匾，无左右按钮）
     statusBarHeight: 20,
@@ -106,26 +113,26 @@ Page({
     // 玩法徽章（v68 渲染于 Hero 大卡 banner-chips 2×2，文案/图标对齐参考图）
     // 底色：浅彩纸签调（配合 v68 白描边胶囊）
     howtoList: [
-      { id: 'a1', icon: '✅', title: '答对消除', bg: '#E3F6C8' },
-      { id: 'a2', icon: '⚡',  title: '连击加速', bg: '#FFEDB8' },
-      { id: 'a3', icon: '🔥',  title: '连击翻倍', bg: '#FFE0CC' },
-      { id: 'a4', icon: '🛡️', title: '防线守卫', bg: '#DCF1FB' }
+      { id: 'a1', icon: '✅', iconName: 'check', title: '答对消除', bg: '#E3F6C8' },
+      { id: 'a2', icon: '⚡', iconName: 'bolt',  title: '连击加速', bg: '#FFEDB8' },
+      { id: 'a3', icon: '🔥', iconName: 'flame',  title: '连击翻倍', bg: '#FFE0CC' },
+      { id: 'a4', icon: '🛡️', iconName: 'shield', title: '防线守卫', bg: '#DCF1FB' }
     ],
 
     // v33: 「立即了解」玩法弹窗内容（6 条规则 · 左对齐卡片式 · 徽章六色循环）
     // v63: 规则纸条底色同步「木语农场」纸色系
     knowMoreList: [
-      { id: 'k1', icon: '✅', title: '答对发射豌豆', desc: '答对单词，植物立即开火，阳光分数双收',
+      { id: 'k1', icon: '✅', iconName: 'check', title: '答对发射豌豆', desc: '答对单词，植物立即开火，阳光分数双收',
         bg: '#E3F6C8', numBg: 'linear-gradient(180deg, #9CCC65, #558B2F)', numColor: '#FFFFFF' },
-      { id: 'k2', icon: '⚡', title: '连续答错才加速', desc: '连续答错两题僵尸才狂奔，偶尔答错别紧张',
+      { id: 'k2', icon: '⚡', iconName: 'bolt', title: '连续答错才加速', desc: '连续答错两题僵尸才狂奔，偶尔答错别紧张',
         bg: '#FFEDB8', numBg: 'linear-gradient(180deg, #FFC940, #EF8F00)', numColor: '#FFFFFF' },
-      { id: 'k3', icon: '🔥', title: '连击分数翻倍', desc: '连续答对触发连击，分数越滚越高',
+      { id: 'k3', icon: '🔥', iconName: 'flame', title: '连击分数翻倍', desc: '连续答对触发连击，分数越滚越高',
         bg: '#FFE0CC', numBg: 'linear-gradient(180deg, #FF8A65, #D84315)', numColor: '#FFFFFF' },
-      { id: 'k4', icon: '🌻', title: '收集掉落阳光', desc: '向日葵定期掉阳光，点一点就能收集',
+      { id: 'k4', icon: '🌻', iconName: 'sun', title: '收集掉落阳光', desc: '向日葵定期掉阳光，点一点就能收集',
         bg: '#FFF3B8', numBg: 'linear-gradient(180deg, #FBC02D, #E65100)', numColor: '#FFFFFF' },
-      { id: 'k5', icon: '🛡️', title: '守住三条防线', desc: '三条防线全部失守，本关就失败啦',
+      { id: 'k5', icon: '🛡️', iconName: 'shield', title: '守住三条防线', desc: '三条防线全部失守，本关就失败啦',
         bg: '#DCF1FB', numBg: 'linear-gradient(180deg, #81CCE8, #2E88B5)', numColor: '#FFFFFF' },
-      { id: 'k6', icon: '🏆', title: '清场即通关', desc: '撑到最后一波，清光僵尸赢下胜利',
+      { id: 'k6', icon: '🏆', iconName: 'trophy', title: '清场即通关', desc: '撑到最后一波，清光僵尸赢下胜利',
         bg: '#F2E0F8', numBg: 'linear-gradient(180deg, #CE93D8, #8E24AA)', numColor: '#FFFFFF' }
     ]
   },
@@ -167,6 +174,15 @@ Page({
       console.error('[Index] onLoad 初始化降级:', e);
     }
     applyLayout(this);
+    // v114: 毛绒图标 + 吉祥物头像（离屏生成，失败静默回退 emoji/横幅原图）
+    try {
+      this.setData({
+        plushIcons: buildIconDataURLs(
+          ['trophy', 'gamepad', 'sound', 'mute', 'person', 'book', 'sprout',
+           'check', 'bolt', 'flame', 'shield', 'sun', 'gift', 'joystick'], 96),
+        mascots: buildPlantAvatars(['sunflower', 'shooter', 'wall'])
+      });
+    } catch (e) { /* 图标生成失败不影响首页 */ }
   },
 
   onShow() {
@@ -177,6 +193,7 @@ Page({
       highestScore: app.globalData.highestScore,
       totalGames: app.globalData.totalGames,
       rewardPoints: rewardManager.getWallet().points,
+      dueReview: wordStats.getSummary().due,
       difficulty: diff,
       packBar: this._buildPackBar(diff, app.globalData.customPack)
     });
@@ -199,6 +216,15 @@ Page({
 
   onAdaptiveResize() {
     applyLayout(this);
+    // v114: 毛绒图标 + 吉祥物头像（离屏生成，失败静默回退 emoji/横幅原图）
+    try {
+      this.setData({
+        plushIcons: buildIconDataURLs(
+          ['trophy', 'gamepad', 'sound', 'mute', 'person', 'book', 'sprout',
+           'check', 'bolt', 'flame', 'shield', 'sun', 'gift', 'joystick'], 96),
+        mascots: buildPlantAvatars(['sunflower', 'shooter', 'wall'])
+      });
+    } catch (e) { /* 图标生成失败不影响首页 */ }
   },
 
   /* ============ 事件 ============ */
@@ -502,6 +528,21 @@ Page({
   onKnowMoreConfirm() {
     if (wx.vibrateShort) wx.vibrateShort({ type: 'light' });
     this.setData({ knowMoreVisible: false });
+  },
+
+  /**
+   * 打开家长学习报告（入口按钮待首页 wxml 接入，bindtap="onOpenReport"，
+   * 角标可绑 dueReview；数据逻辑已就绪）
+   */
+  onOpenReport() {
+    if (wx.vibrateShort) wx.vibrateShort({ type: 'light' });
+    wx.navigateTo({
+      url: '/pages/report/report',
+      fail: (err) => {
+        console.error('[Index] 跳转学习报告失败:', err);
+        wx.showToast({ title: '页面加载失败', icon: 'none' });
+      }
+    });
   },
 
   /* v33: 弹窗内「去瞧瞧」→ 关闭弹窗并跳转奖励中心（联动 v32） */

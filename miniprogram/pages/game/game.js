@@ -2,6 +2,7 @@
 
 const app = getApp();
 const { gameManager, PHASE } = require('../../utils/gameManager.js');
+const { quizManager } = require('../../utils/quizManager.js'); // 拼写题预置文本（结算仍走 gameManager）
 // D4: 模块期同步读 app.globalData.layout，避免首帧 1334rpx 硬编码闪烁
 const _initLayout = (app.globalData && app.globalData.layout) || {};
 const _initPageHeight = _initLayout.windowHeightRpx || 1334;
@@ -535,6 +536,13 @@ Page({
    * 题目变化
    */
   _onQuestionChange(q) {
+    // 拼写题限时 +10s：gameManager 已按基础限时武装 deadline，此处按
+    // question.timeBonusMs 延长截止与满格基准（每题只延一次，防重复回调叠加）
+    if (q && q.timeBonusMs > 0 && this._spellBonusQuestionId !== q.id) {
+      this._spellBonusQuestionId = q.id;
+      if (gameManager._questionDeadline) gameManager._questionDeadline += q.timeBonusMs;
+      gameManager._questionTimeBonusMs = (gameManager._questionTimeBonusMs || 0) + q.timeBonusMs;
+    }
     this.setData({
       currentQuestion: q,
       feedback: 'idle',
@@ -565,7 +573,11 @@ Page({
     //   gameManager.answer 被 isPlaying 守卫拒绝(返回 correct:false)但页面已
     //   置 feedback='wrong'+quizDisabled=true → 假错误反馈 + 当前题锁死到超时
     if (this.data.paused) return;
-    const optionIndex = e.detail.optionIndex;
+    // 拼写题：文本预置到 quizManager，再走 gameManager.answer 复用全部结算
+    // （阳光/连击/护学/换题）；选择题走原 optionIndex 路径
+    const isSpelling = typeof e.detail.spelling === 'string';
+    if (isSpelling) quizManager.setPendingSpelling(e.detail.spelling);
+    const optionIndex = isSpelling ? -1 : e.detail.optionIndex;
     this.setData({ quizDisabled: true });
     // v61: 答题前留底连错计数（答对即被清零, 护学回归认可需要「之前」的值）
     const prevWrongStreak = gameManager.getWrongStreak();

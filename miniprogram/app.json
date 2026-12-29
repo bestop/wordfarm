@@ -2,7 +2,8 @@
   "pages": [
     "pages/index/index",
     "pages/game/game",
-    "pages/rewards/rewards"
+    "pages/rewards/rewards",
+    "pages/report/report"
   ],
   "window": {
     "backgroundTextStyle": "light",

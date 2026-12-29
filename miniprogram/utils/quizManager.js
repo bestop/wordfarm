@@ -1,8 +1,23 @@
 // utils/quizManager.js - 答题系统管理器
 // 负责: 题目选取、选项生成、答题判定、计分、连击、阳光奖励
-// 支持三种题型: en2zh(英→中) / zh2en(中→英) / word2pho(词→音标)
+// 支持四种题型: en2zh(英→中) / zh2en(中→英) / word2pho(词→音标) / spell(字母块拼写)
+// 同步网页版学习功能: 错词 Leitner 复现（35% 抽到期词）+ 拼写题型（25% 权重，
+// 限时 +10s 由 game.js 按 question.timeBonusMs 延长 deadline），结算统一 recordAnswer。
 
 const { SCORING, QUESTION_TYPES, SUNLIGHT } = require('./constants.js');
+const wordStats = require('./wordStats.js');
+
+/** 错词复现概率（与 web QUIZ.REVIEW_CHANCE 一致） */
+const REVIEW_CHANCE = 0.35;
+/** 题型权重（与 web 对齐；constants.js 的 QUESTION_TYPES 暂无 spell，此处本地覆盖） */
+const QUESTION_WEIGHTS = { en2zh: 0.35, zh2en: 0.25, word2pho: 0.15, spell: 0.25 };
+const SPELL = { MIN_LEN: 3, MAX_LEN: 10, DISTRACTOR_LETTERS: 3, TIME_BONUS_MS: 10000 };
+const SPELL_LABEL = '点字母块拼出这个单词';
+
+/** 拼写题适用词：纯字母 3~10 字符（词组/过长词降级 zh2en） */
+function isSpellableWord(en) {
+  return /^[A-Za-z]+$/.test(en || '') && en.length >= SPELL.MIN_LEN && en.length <= SPELL.MAX_LEN;
+}
 
 let __questionIdSeed = 1;
 
@@ -46,6 +61,7 @@ class QuizManager {
     this.wrongStreak = 0;     // v45: 连续答错计数 — 答对清零; 超时不计入(v39温和口径), 二错起才触发僵尸加速
     this.optionCount = 4;      // 默认4选项
     this.answeredQuestionId = 0;   // v91: 已结算题目 id（同题防重复作答守卫）
+    this._pendingSpelling = null;  // 拼写题待结算文本（game.js 经 setPendingSpelling 预置）
   }
 
   /**
@@ -77,6 +93,7 @@ class QuizManager {
     this.timeoutCount = 0;     // v39: 超时未答次数（新游戏重置）
     this.wrongStreak = 0;     // v45: 新局清零 — 免罚档位重新生效
     this.answeredQuestionId = 0;   // v91: 新局清零已答标记
+    this._pendingSpelling = null;
     if (optionCount) this.setOptionCount(optionCount);
   }
 
@@ -143,9 +160,24 @@ class QuizManager {
    */
   _rollQuestionType() {
     // v91: 改走 _pickWeighted 归一化（浮点尾差时不再固定兜底 en2zh）
-    const weights = {};
-    for (const v of Object.values(QUESTION_TYPES)) weights[v.key] = v.weight;
-    return _pickWeighted(weights) || 'en2zh';
+    // 权重与 web 对齐（含 spell 25%），本地表覆盖 constants 旧三题型权重
+    return _pickWeighted(QUESTION_WEIGHTS) || 'en2zh';
+  }
+
+  /** 拼写题字母池：单词全部字母 + 3 个词外干扰字母，打乱 */
+  _buildLetterTiles(word) {
+    const tiles = word.en.split('');
+    const inWord = new Set(word.en.toLowerCase().split(''));
+    const pool = 'abcdefghijklmnopqrstuvwxyz'.split('').filter(c => !inWord.has(c));
+    for (let i = 0; i < SPELL.DISTRACTOR_LETTERS && pool.length; i++) {
+      const j = Math.floor(Math.random() * pool.length);
+      tiles.push(pool.splice(j, 1)[0]);
+    }
+    for (let i = tiles.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = tiles[i]; tiles[i] = tiles[j]; tiles[j] = tmp;
+    }
+    return tiles;
   }
 
   /**
@@ -155,16 +187,25 @@ class QuizManager {
    */
   generateQuestion(difficultyWeights) {
     if (!this.wordBank.length) return null;
-    const candidates = this._filterByDifficulty(difficultyWeights);
-    if (!candidates.length) return null;
 
-    // 随机选词（尽量避免短期重复）
+    // 错词复现 — 以 REVIEW_CHANCE 概率优先抽到期复习词（Leitner 盒子），
+    // 让答错/超时的词在后续局反复出现；无到期词时回退常规难度出题。
+    // 到期判定本身防立即重复：刚答完的词 dueAt 在未来，不会被马上抽回。
     let word = null;
-    for (let tries = 0; tries < 8; tries++) {
-      const w = candidates[Math.floor(Math.random() * candidates.length)];
-      if (!this.usedIds.has(w.en)) { word = w; break; }
+    if (Math.random() < REVIEW_CHANCE) {
+      word = wordStats.pickDueWord(this.wordBank);
     }
-    if (!word) word = candidates[Math.floor(Math.random() * candidates.length)];
+
+    if (!word) {
+      const candidates = this._filterByDifficulty(difficultyWeights);
+      if (!candidates.length) return null;
+      // 随机选词（尽量避免短期重复）
+      for (let tries = 0; tries < 8; tries++) {
+        const w = candidates[Math.floor(Math.random() * candidates.length)];
+        if (!this.usedIds.has(w.en)) { word = w; break; }
+      }
+      if (!word) word = candidates[Math.floor(Math.random() * candidates.length)];
+    }
     this.usedIds.add(word.en);
     // 限制 usedIds 大小
     if (this.usedIds.size > Math.floor(this.wordBank.length * 0.5)) {
@@ -172,8 +213,9 @@ class QuizManager {
       this.usedIds = new Set(arr.slice(Math.floor(arr.length / 2)));
     }
 
-    // 随机选题型
-    const qType = this._rollQuestionType();
+    // 随机选题型（拼写题只出给适合拼写的词，不适合降级中译英）
+    let qType = this._rollQuestionType();
+    if (qType === 'spell' && !isSpellableWord(word.en)) qType = 'zh2en';
     let content, prompt, optionsField, answerValue, phonetic = '';
 
     switch (qType) {
@@ -206,6 +248,14 @@ class QuizManager {
           phonetic = '';   // 不在题干预告答案(音标即选项)
         }
         break;
+      case 'spell':
+        // 题干中文 + 音标提示，点字母块拼英文（小程序无 TTS，不朗读）
+        content = word.zh;
+        prompt = SPELL_LABEL;
+        optionsField = 'en';
+        answerValue = word.en;
+        phonetic = word.phonetic || '';
+        break;
       default:
         content = word.en;
         prompt = QUESTION_TYPES.EN_TO_ZH.label;
@@ -214,33 +264,45 @@ class QuizManager {
         phonetic = word.phonetic || '';
     }
 
-    // 生成干扰项
-    const distractorCount = this.optionCount - 1;
-    const distractors = this._generateDistractors(word, distractorCount, optionsField);
-
-    // 组装选项
-    const options = [
-      { text: word[optionsField], correct: true },
-      ...distractors.map(d => ({ text: d[optionsField], correct: false }))
-    ];
-    // 打乱
-    for (let i = options.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [options[i], options[j]] = [options[j], options[i]];
+    let options = [];
+    let correctAnswer = -1;   // spell 题为 -1（走文本判定）
+    let letters;
+    if (qType === 'spell') {
+      letters = this._buildLetterTiles(word);
+    } else {
+      // 生成干扰项
+      const distractorCount = this.optionCount - 1;
+      const distractors = this._generateDistractors(word, distractorCount, optionsField);
+      // 组装选项
+      const assembled = [
+        { text: word[optionsField], correct: true },
+        ...distractors.map(d => ({ text: d[optionsField], correct: false }))
+      ];
+      // 打乱
+      for (let i = assembled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [assembled[i], assembled[j]] = [assembled[j], assembled[i]];
+      }
+      options = assembled.map(o => o.text);
+      correctAnswer = assembled.findIndex(o => o.correct);
     }
-    // 记录正确答案索引
-    const correctAnswer = options.findIndex(o => o.correct);
 
     const question = {
       id: __questionIdSeed++,
-      type: qType,                  // 'en2zh' | 'zh2en' | 'word2pho'
+      type: qType,                  // 'en2zh' | 'zh2en' | 'word2pho' | 'spell'
       content: content,             // 题干
-      phonetic: phonetic,           // 音标（仅 en2zh/word2pho 展示）
+      phonetic: phonetic,           // 音标（en2zh/spell 展示）
+      word: word.en,                // 原词（结算记录掌握度/报告快照用）
+      meaning: word.zh,
+      wordPhonetic: word.phonetic || '',
       prompt: prompt,               // 题型提示文案
-      options: options.map(o => o.text),
+      options: options,             // spell 题为空数组
+      letters: letters,             // spell 题字母池（单词字母 + 干扰字母，已打乱）
       correctAnswer: correctAnswer,
       answerValue: answerValue,     // 正确答案文本
-      difficulty: word.difficulty
+      difficulty: word.difficulty,
+      // 拼写比选择耗时，限时 +10s（game.js 按此延长 gameManager 的 deadline）
+      timeBonusMs: qType === 'spell' ? SPELL.TIME_BONUS_MS : 0
     };
 
     this.currentQuestion = question;
@@ -253,7 +315,40 @@ class QuizManager {
    * @param {number} optionIndex - 选择的选项索引
    * @returns {Object} {correct, score, combo, comboMult, sunlightReward}
    */
+  /**
+   * 拼写题待结算文本预置：gameManager.answer(optionIndex) 签名不变，
+   * game.js 先把拼写文本放这里，再走 gameManager.answer(-1) 复用全部
+   * 结算（阳光/连击/护学/换题）；answer() 见 spell 题型改用文本判定。
+   */
+  setPendingSpelling(text) {
+    this._pendingSpelling = String(text || '');
+  }
+
+  /** 拼写题判定（大小写不敏感，如 Monday 拼 monday 也算对） */
+  answerSpelling(text) {
+    if (!this.currentQuestion) {
+      return { correct: false, score: 0, combo: 0, comboMult: 1, sunlightReward: 0, wrongStreak: 0 };
+    }
+    const correct = String(text || '').trim().toLowerCase() ===
+      String(this.currentQuestion.word || '').toLowerCase();
+    return this._settle(correct);
+  }
+
   answer(optionIndex) {
+    if (!this.currentQuestion) {
+      return { correct: false, score: 0, combo: 0, comboMult: 1, sunlightReward: 0, wrongStreak: 0 };
+    }
+    // spell 题：优先用预置拼写文本判定（optionIndex 无意义）
+    if (this.currentQuestion.type === 'spell' && this._pendingSpelling !== null) {
+      const text = this._pendingSpelling;
+      this._pendingSpelling = null;
+      return this.answerSpelling(text);
+    }
+    return this._settle(optionIndex === this.currentQuestion.correctAnswer);
+  }
+
+  /** 答题结算共用（选择题/拼写题同一计分、连击、掌握度口径） */
+  _settle(correct) {
     // v6 修复 (Task 7-A F12)：返回形状必须与成功分支一致，否则 gameManager.answer 读 undefined → maxCombo 变 NaN
     if (!this.currentQuestion) return { correct: false, score: 0, combo: 0, comboMult: 1, sunlightReward: 0, wrongStreak: 0 };
     // v91: 同题防重复作答守卫 —— 同一道题只结算一次。UI 层 quizDisabled 是
@@ -264,7 +359,14 @@ class QuizManager {
         wrongStreak: this.wrongStreak, duplicate: true };
     }
     this.answeredQuestionId = this.currentQuestion.id;
-    const correct = optionIndex === this.currentQuestion.correctAnswer;
+    // 记录掌握度（答对升盒 / 答错回 1 号盒），驱动错词复现与家长报告
+    const cq = this.currentQuestion;
+    if (cq.word) {
+      wordStats.recordAnswer(
+        { en: cq.word, zh: cq.meaning, phonetic: cq.wordPhonetic },
+        correct ? 'correct' : 'wrong'
+      );
+    }
     this.totalAnswered++;
     let score = 0;
     let comboMult = 1;
@@ -300,6 +402,15 @@ class QuizManager {
    */
   registerTimeout() {
     if (!this.currentQuestion) return false;
+    // 超时视为未掌握，回 1 号盒等待复现（不计入 wrongCount 的口径不变）
+    const tq = this.currentQuestion;
+    if (tq.word) {
+      wordStats.recordAnswer(
+        { en: tq.word, zh: tq.meaning, phonetic: tq.wordPhonetic },
+        'timeout'
+      );
+    }
+    this._pendingSpelling = null;
     this.timeoutCount++;
     this.totalAnswered++;
     this.combo = 0;
@@ -336,5 +447,8 @@ const quizManager = new QuizManager();
 
 module.exports = {
   quizManager,
-  QuizManager
+  QuizManager,
+  isSpellableWord,
+  REVIEW_CHANCE,
+  SPELL
 };
