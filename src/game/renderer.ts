@@ -214,10 +214,10 @@ function buildBackground(engine: GameEngine, dpr: number) {
 
   // ---- 草叶纹理 + 花丛（种子随机，避开土路）----
   ctx.lineCap = 'round'
-  for (let i = 0; i < 210; i++) {
+  for (let i = 0; i < 65; i++) {
     const gx = left + rand() * (width - roadW * 0.7)
     const gy = top + 8 + rand() * (height - 12)
-    ctx.strokeStyle = rand() > 0.5 ? 'rgba(84,160,64,0.42)' : 'rgba(190,238,145,0.45)'
+    ctx.strokeStyle = rand() > 0.5 ? 'rgba(84,160,64,0.30)' : 'rgba(190,238,145,0.32)'
     ctx.lineWidth = 1.5
     for (const dx of [-3, 0, 3]) {
       const gl = 3.5 + rand() * 4
@@ -229,11 +229,11 @@ function buildBackground(engine: GameEngine, dpr: number) {
   }
   ctx.lineCap = 'butt'
   const petalColors = ['#FFD54F', '#F8BBD0', '#FFFFFF', '#FFAB91']
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 9; i++) {
     const fx = left + 12 + rand() * (width - roadW - 24)
     const fy = top + 14 + rand() * (height - 24)
     const petal = petalColors[Math.floor(rand() * petalColors.length)]
-    const s = 0.7 + rand() * 0.7
+    const s = 0.55 + rand() * 0.5
     ctx.fillStyle = petal
     for (let k = 0; k < 5; k++) {
       const a = (Math.PI * 2 * k) / 5
@@ -379,7 +379,7 @@ function buildBackground(engine: GameEngine, dpr: number) {
   roundRect(ctx, left - 9, top + height * 0.1, 11, height * 0.8, 5)
   ctx.fill()
   const bedCols = ['#F48FB1', '#FFD54F', '#EF5350', '#BA68C8', '#FFFFFF']
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 9; i++) {
     const bx = left - 4 + (rand() - 0.5) * 7
     const by = top + height * 0.12 + rand() * height * 0.76
     ctx.fillStyle = '#6FB457'
@@ -397,11 +397,11 @@ function buildBackground(engine: GameEngine, dpr: number) {
   }
 
   // ---- 前景草 fringe（底边）+ 暖阳氛围 + 暗角 ----
-  ctx.strokeStyle = 'rgba(70,150,60,0.85)'
-  ctx.lineWidth = 2
+  ctx.strokeStyle = 'rgba(70,150,60,0.55)'
+  ctx.lineWidth = 1.8
   ctx.lineCap = 'round'
-  for (let x = 4; x < W; x += 9) {
-    const gl = 7 + rand() * 9
+  for (let x = 4; x < W; x += 17) {
+    const gl = 5 + rand() * 6
     ctx.beginPath()
     ctx.moveTo(x, H)
     ctx.quadraticCurveTo(x + 2, H - gl * 0.6, x + (rand() - 0.5) * 7, H - gl)
@@ -1235,7 +1235,7 @@ function drawAmbientBack(ctx: Ctx2D, engine: GameEngine, t: number, cw: number) 
   ctx.globalAlpha = 1
   // 花粉光点（阳光下浮尘，种子定位 + 正弦漂移）
   const { left, width, height } = engine.layout
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 12; i++) {
     const seedX = ((i * 137.5) % 100) / 100
     const seedY = ((i * 89.3) % 100) / 100
     const px = left + seedX * width + Math.sin(t * 0.0006 + i * 1.7) * 16

@@ -253,7 +253,7 @@ function drawHeadgear(ctx: Ctx2D, type: ZombieType, U: number, headCY: number, h
     ctx.save()
     ctx.translate(0, headCY - headR * 0.78)
     ctx.rotate(-0.05)
-    furEdge(ctx, 0, -U * 0.1, U * 0.66, U * 0.42, bucket.dark, U * 0.09)
+    furEdge(ctx, 0, -U * 0.1, U * 0.66, U * 0.42, bucket.mid, U * 0.09)
     const g = ctx.createLinearGradient(-U * 0.66, 0, U * 0.66, 0)
     g.addColorStop(0, bucket.light)
     g.addColorStop(0.5, bucket.mid)
@@ -292,7 +292,7 @@ function drawHeadgear(ctx: Ctx2D, type: ZombieType, U: number, headCY: number, h
     ctx.fillStyle = g
     ctx.fill()
     ctx.restore()
-    furEdge(ctx, 0, headCY - U * 0.34, headR * 1.06, headR * 0.72, hood.dark, U * 0.08, 70)
+    furEdge(ctx, 0, headCY - U * 0.34, headR * 1.06, headR * 0.72, hood.mid, U * 0.08, 56)
     plushBall(ctx, U * 0.3, headCY - headR * 1.14, U * 0.13, U * 0.13,
       { light: '#F2D8B8', mid: '#D2AF6B', dark: '#9A7A44', stitch: 'rgba(140,110,65,0.6)' }, { fur: U * 0.05 })
   } else if (type === 'football') {
@@ -310,7 +310,7 @@ function drawHeadgear(ctx: Ctx2D, type: ZombieType, U: number, headCY: number, h
     ctx.fillStyle = g
     ctx.fill()
     ctx.restore()
-    furEdge(ctx, 0, headCY - U * 0.42, headR * 1.05, headR * 0.66, helmet.dark, U * 0.08, 70)
+    furEdge(ctx, 0, headCY - U * 0.42, headR * 1.05, headR * 0.66, helmet.mid, U * 0.08, 56)
     // 白中线贴片
     ctx.fillStyle = '#FFF6E3'
     ctx.beginPath()
@@ -341,7 +341,7 @@ function drawHeadgear(ctx: Ctx2D, type: ZombieType, U: number, headCY: number, h
     ctx.save()
     ctx.translate(U * 0.06, headCY - headR * 0.86)
     ctx.rotate(0.07)
-    furEdge(ctx, 0, -U * 0.3, U * 0.44, U * 0.42, hat.dark, U * 0.07, 70)
+    furEdge(ctx, 0, -U * 0.3, U * 0.44, U * 0.42, hat.mid, U * 0.07, 56)
     const g = ctx.createLinearGradient(-U * 0.44, 0, U * 0.44, 0)
     g.addColorStop(0, hat.light)
     g.addColorStop(0.5, hat.mid)
@@ -363,7 +363,7 @@ function drawHeadgear(ctx: Ctx2D, type: ZombieType, U: number, headCY: number, h
     ctx.save()
     ctx.translate(0, headCY - headR * 0.92)
     ctx.rotate(-0.04)
-    furEdge(ctx, 0, -U * 0.18, U * 0.56, U * 0.3, gold.dark, U * 0.07, 70)
+    furEdge(ctx, 0, -U * 0.18, U * 0.56, U * 0.3, gold.mid, U * 0.07, 56)
     const g = ctx.createLinearGradient(-U * 0.56, 0, U * 0.56, 0)
     g.addColorStop(0, gold.light)
     g.addColorStop(0.5, gold.mid)

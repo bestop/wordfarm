@@ -23,23 +23,25 @@ function rand() {
 /** 沿椭圆轮廓的绒毛边缘 */
 export function furEdge(
   ctx: Ctx2D, cx: number, cy: number, rx: number, ry: number,
-  color: string, len: number, count = 110,
+  color: string, len: number, count = 80,
 ) {
+  // v111 柔和化：绒毛更短更淡更粗，贴着轮廓像短绒面而非炸毛
+  const softLen = len * 0.52
   ctx.save()
   ctx.strokeStyle = color
   ctx.lineCap = 'round'
-  ctx.lineWidth = Math.max(1.4, rx * 0.045)
+  ctx.lineWidth = Math.max(1.8, rx * 0.075)
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2 + rand() * 0.06
     const x = cx + Math.cos(a) * rx
     const y = cy + Math.sin(a) * ry
-    const l = len * (0.45 + rand() * 0.85)
-    ctx.globalAlpha = 0.30 + rand() * 0.45
+    const l = softLen * (0.5 + rand() * 0.7)
+    ctx.globalAlpha = 0.16 + rand() * 0.26
     ctx.beginPath()
-    ctx.moveTo(x - Math.cos(a) * 3, y - Math.sin(a) * 3)
+    ctx.moveTo(x - Math.cos(a) * 5, y - Math.sin(a) * 5)
     ctx.lineTo(
-      x + Math.cos(a) * l + (rand() - 0.5) * len * 0.5,
-      y + Math.sin(a) * l + (rand() - 0.5) * len * 0.5,
+      x + Math.cos(a) * l + (rand() - 0.5) * softLen * 0.35,
+      y + Math.sin(a) * l + (rand() - 0.5) * softLen * 0.35,
     )
     ctx.stroke()
   }
@@ -59,7 +61,7 @@ export function plushBall(
     ctx.fill()
     ctx.restore()
   }
-  furEdge(ctx, cx, cy, rx, ry, pal.dark, opts.fur ?? rx * 0.13)
+  furEdge(ctx, cx, cy, rx, ry, pal.mid, opts.fur ?? rx * 0.13)
   const g = ctx.createRadialGradient(cx - rx * 0.42, cy - ry * 0.48, rx * 0.08, cx, cy, rx * 1.38)
   g.addColorStop(0, pal.light)
   g.addColorStop(0.55, pal.mid)
@@ -82,7 +84,7 @@ export function plushBall(
     const d = Math.sqrt(rand())
     const x = cx + Math.cos(a) * rx * d
     const y = cy + Math.sin(a) * ry * d
-    ctx.strokeStyle = rand() > 0.5 ? 'rgba(255,255,255,0.20)' : 'rgba(0,0,0,0.09)'
+    ctx.strokeStyle = rand() > 0.5 ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.05)'
     ctx.beginPath()
     ctx.moveTo(x, y)
     ctx.lineTo(x + (rand() - 0.5) * rx * 0.12, y - rx * (0.03 + rand() * 0.06))
@@ -223,7 +225,7 @@ export function feltTriangle(
   ctx.lineJoin = 'round'
   ctx.strokeStyle = pal.dark
   ctx.lineWidth = 3
-  ctx.globalAlpha = 0.55
+  ctx.globalAlpha = 0.3
   ctx.beginPath()
   ctx.moveTo(x0, y0)
   ctx.lineTo(x1, y1)
