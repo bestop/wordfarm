@@ -1,4 +1,7 @@
-// src/game/renderer.ts - Canvas 2D 渲染器（萌系马卡龙风格 · v56 角色美术移植版）
+// src/game/renderer.ts - Canvas 2D 渲染器（v108 场景美术大升级）
+//   · 场景：棋盘割草纹 + 草叶/花丛纹理 + 右侧土路 + 左侧小屋立面 + 树篱远景
+//   · 角色：僵尸按格高放大与植物同体量、行走双帧摆臂迈步；植物呼吸挤压动画
+//   · 氛围：漂移云朵 / 蝴蝶 / 花粉光点 / 暖阳辉光（动态层，背景仍离屏缓存）
 // 移植自微信小程序端 renderer.js + zombiePainter.js 的核心策略:
 //   · 背景离屏缓存（尺寸变化才重建）  · 僵尸离屏精灵（每类型一次绘制，超采样高清化）
 //   · 植物/僵尸阵营区分：植物白描边亮高光 vs 僵尸暗描边哑光
@@ -13,14 +16,28 @@ import { drawPlantArt, drawCuteFace } from './painters/plantPainter'
 
 // ============ 马卡龙色板 ============
 const C = {
-  skyTop: '#BEE9F5',
-  skyBottom: '#E8F7FB',
-  hillFar: '#C5E1A5',
-  hillNear: '#AED581',
-  stripeA: '#BCE08F', // 足球场修剪条纹·亮
-  stripeB: '#A5D374', // 足球场修剪条纹·暗
-  gridLine: 'rgba(255,255,255,0.42)',
-  dirt: '#E3C896',
+  skyTop: '#7FD4F2',
+  skyBottom: '#DFF6FE',
+  hillFar: '#A8D97E',
+  hillNear: '#8CCB5E',
+  stripeA: '#A9DE74', // 棋盘割草·亮格
+  stripeB: '#93D15F', // 棋盘割草·暗格
+  gridLine: 'rgba(255,255,255,0.20)',
+  dirt: '#DCBE8E',
+  dirtDark: '#C4A26E',
+  hedgeDark: '#5FA84C',
+  hedgeLight: '#7CC45F',
+}
+
+/** 确定性伪随机（背景纹理每次重建一致，不闪烁） */
+function seeded(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
 }
 
 interface BgCache {
@@ -45,17 +62,17 @@ function makeCanvas(w: number, h: number): OffscreenCanvas | HTMLCanvasElement {
 // ============ 僵尸离屏精灵缓存（每类型 × dpr 一次绘制） ============
 const spriteCache = new Map<string, ZombieSprite>()
 
-function getZombieSprite(type: ZombieType, dpr: number): ZombieSprite | null {
-  const key = `${type}@${Math.max(1, Math.round(dpr * 2))}`
+function getZombieSprite(type: ZombieType, dpr: number, pose: 0 | 1 = 0): ZombieSprite | null {
+  const key = `${type}@${Math.max(1, Math.round(dpr * 2))}p${pose}`
   const hit = spriteCache.get(key)
   if (hit) return hit
-  const spr = renderZombieToOffscreen(type, dpr, ZOMBIE_TYPES[type].color)
+  const spr = renderZombieToOffscreen(type, dpr, ZOMBIE_TYPES[type].color, pose)
   if (!spr) return null
   spriteCache.set(key, spr)
   return spr
 }
 
-// ============ 背景离屏缓存 ============
+// ============ 背景离屏缓存（v108 农场场景） ============
 function buildBackground(engine: GameEngine, dpr: number) {
   const W = engine.layout.left + engine.layout.width + 10
   const H = engine.layout.top + engine.layout.height + 10
@@ -66,82 +83,170 @@ function buildBackground(engine: GameEngine, dpr: number) {
   if (!ctx) return null
   ctx.scale(dpr, dpr)
   const { left, top, width, height, cellW, cellH } = engine.layout
+  const rand = seeded(20261229)
 
-  // 天空
-  const sky = ctx.createLinearGradient(0, 0, 0, top + height * 0.5)
+  // ---- 天空（顶部条带 + 向草坪过渡）----
+  const sky = ctx.createLinearGradient(0, 0, 0, top + 46)
   sky.addColorStop(0, C.skyTop)
   sky.addColorStop(1, C.skyBottom)
   ctx.fillStyle = sky
-  ctx.fillRect(0, 0, W, top + height)
+  ctx.fillRect(0, 0, W, top + 46)
 
-  // 装饰太阳（右上）
-  ctx.save()
-  ctx.globalAlpha = 0.85
+  // 太阳 + 暖辉（右上）
+  const sunX = W - 64
+  const sunY = Math.max(26, top * 0.9)
+  const glow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 130)
+  glow.addColorStop(0, 'rgba(255,236,160,0.85)')
+  glow.addColorStop(0.35, 'rgba(255,224,130,0.35)')
+  glow.addColorStop(1, 'rgba(255,224,130,0)')
+  ctx.fillStyle = glow
+  ctx.fillRect(sunX - 130, sunY - 130, 260, 260)
   ctx.fillStyle = '#FFE082'
   ctx.beginPath()
-  ctx.arc(W - 56, 30, 22, 0, Math.PI * 2)
+  ctx.arc(sunX, sunY, 21, 0, Math.PI * 2)
   ctx.fill()
-  ctx.strokeStyle = '#FFD54F'
+  ctx.strokeStyle = 'rgba(255,193,7,0.75)'
   ctx.lineWidth = 3
+  ctx.lineCap = 'round'
   for (let i = 0; i < 8; i++) {
-    const a = (Math.PI * 2 * i) / 8
+    const a = (Math.PI * 2 * i) / 8 + 0.4
     ctx.beginPath()
-    ctx.moveTo(W - 56 + Math.cos(a) * 28, 30 + Math.sin(a) * 28)
-    ctx.lineTo(W - 56 + Math.cos(a) * 36, 30 + Math.sin(a) * 36)
+    ctx.moveTo(sunX + Math.cos(a) * 27, sunY + Math.sin(a) * 27)
+    ctx.lineTo(sunX + Math.cos(a) * 35, sunY + Math.sin(a) * 35)
     ctx.stroke()
   }
-  ctx.restore()
+  ctx.lineCap = 'butt'
 
-  // 云朵
-  const cloud = (cx: number, cy: number, s: number, alpha: number) => {
-    ctx.save()
-    ctx.globalAlpha = alpha
-    ctx.fillStyle = '#FFFFFF'
-    ctx.beginPath()
-    ctx.arc(cx, cy, 14 * s, 0, Math.PI * 2)
-    ctx.arc(cx + 16 * s, cy - 6 * s, 11 * s, 0, Math.PI * 2)
-    ctx.arc(cx + 30 * s, cy, 12 * s, 0, Math.PI * 2)
-    ctx.arc(cx + 15 * s, cy + 6 * s, 12 * s, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
-  }
-  cloud(W * 0.3, 34, 1, 0.9)
-  cloud(W * 0.62, 22, 0.7, 0.7)
-
-  // 远山
+  // ---- 远山 + 树篱远景（压在草坪顶边，营造景深）----
   ctx.fillStyle = C.hillFar
   ctx.beginPath()
-  ctx.moveTo(0, top + 8)
-  ctx.quadraticCurveTo(W * 0.25, top - 14, W * 0.5, top + 6)
-  ctx.quadraticCurveTo(W * 0.75, top - 10, W, top + 8)
-  ctx.lineTo(W, top + 30)
-  ctx.lineTo(0, top + 30)
+  ctx.moveTo(0, top + 16)
+  ctx.quadraticCurveTo(W * 0.22, top - 12, W * 0.48, top + 10)
+  ctx.quadraticCurveTo(W * 0.74, top - 8, W, top + 14)
+  ctx.lineTo(W, top + 34)
+  ctx.lineTo(0, top + 34)
   ctx.fill()
 
-  // 草地整体
+  // ---- 草坪棋盘割草纹（双向棋盘 + 车道景深明暗）----
+  for (let lane = 0; lane < GRID.ROWS; lane++) {
+    for (let col = 0; col < GRID.COLS; col++) {
+      ctx.fillStyle = (lane + col) % 2 === 0 ? C.stripeA : C.stripeB
+      ctx.fillRect(left + col * cellW, top + lane * cellH, cellW + 1, cellH + 1)
+    }
+    // 车道景深：上行偏冷暗、下行偏暖亮
+    ctx.fillStyle = lane === 0 ? 'rgba(46,110,60,0.10)' : lane === GRID.ROWS - 1 ? 'rgba(255,240,170,0.10)' : 'rgba(255,255,255,0)'
+    ctx.fillRect(left, top + lane * cellH, width, cellH)
+    // 每行顶部柔和投影（行间层次）
+    const laneShade = ctx.createLinearGradient(0, top + lane * cellH, 0, top + lane * cellH + 14)
+    laneShade.addColorStop(0, 'rgba(56,120,50,0.16)')
+    laneShade.addColorStop(1, 'rgba(56,120,50,0)')
+    ctx.fillStyle = laneShade
+    ctx.fillRect(left, top + lane * cellH, width, 14)
+  }
+  // 左侧小屋前草地 + 底部草地
   ctx.fillStyle = C.hillNear
-  ctx.fillRect(0, top + 20, W, height)
+  ctx.fillRect(0, top + 18, left, height)
+  ctx.fillRect(0, top + height, W, H - top - height)
 
-  // 足球场式修剪草坪（纵向明暗条纹 + 条纹内割草高光）
-  for (let col = 0; col < GRID.COLS; col++) {
-    const x0 = left + col * cellW
-    ctx.fillStyle = col % 2 === 0 ? C.stripeA : C.stripeB
-    ctx.fillRect(x0, top, cellW, height)
-    // 每条条纹中央柔和高光，模拟割草后的反光
-    const sheen = ctx.createLinearGradient(x0, 0, x0 + cellW, 0)
-    sheen.addColorStop(0, 'rgba(255,255,255,0)')
-    sheen.addColorStop(0.5, col % 2 === 0 ? 'rgba(255,255,255,0.17)' : 'rgba(255,255,255,0.04)')
-    sheen.addColorStop(1, 'rgba(255,255,255,0)')
-    ctx.fillStyle = sheen
-    ctx.fillRect(x0, top, cellW, height)
+  // ---- 右侧土路（僵尸来向：踩出的土道 + 石子 + 脚印）----
+  const roadW = Math.min(cellW * 0.62, 110)
+  const roadX = left + width - roadW
+  const roadGrad = ctx.createLinearGradient(roadX, 0, left + width, 0)
+  roadGrad.addColorStop(0, 'rgba(220,190,142,0)')
+  roadGrad.addColorStop(0.35, 'rgba(220,190,142,0.62)')
+  roadGrad.addColorStop(1, C.dirt)
+  ctx.fillStyle = roadGrad
+  ctx.beginPath()
+  ctx.moveTo(roadX + 14, top)
+  for (let y = top; y <= top + height; y += 26) {
+    ctx.lineTo(roadX + 10 + Math.sin(y * 0.05) * 7, y)
+  }
+  ctx.lineTo(left + width, top + height)
+  ctx.lineTo(left + width, top)
+  ctx.closePath()
+  ctx.fill()
+  // 每条车道向左延伸的踩踏痕
+  for (let lane = 0; lane < GRID.ROWS; lane++) {
+    const cy = top + lane * cellH + cellH * 0.72
+    const streak = ctx.createLinearGradient(left + width - cellW * 1.6, 0, left + width, 0)
+    streak.addColorStop(0, 'rgba(196,162,110,0)')
+    streak.addColorStop(1, 'rgba(196,162,110,0.30)')
+    ctx.fillStyle = streak
+    ctx.beginPath()
+    ctx.ellipse(left + width - cellW * 0.8, cy, cellW * 0.8, cellH * 0.16, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  // 土路左缘草簇侵入（过渡自然）
+  ctx.strokeStyle = 'rgba(95,168,76,0.75)'
+  ctx.lineWidth = 1.8
+  ctx.lineCap = 'round'
+  for (let i = 0; i < 26; i++) {
+    const gy = top + rand() * height
+    const gx = roadX + 6 + rand() * 22
+    for (const dx of [-3, 0, 3]) {
+      ctx.beginPath()
+      ctx.moveTo(gx, gy)
+      ctx.quadraticCurveTo(gx + dx * 0.6, gy - 4, gx + dx, gy - 6 - rand() * 4)
+      ctx.stroke()
+    }
+  }
+  ctx.lineCap = 'butt'
+  // 石子与脚印
+  for (let i = 0; i < 46; i++) {
+    const sx = roadX + 18 + rand() * (roadW - 24)
+    const sy = top + rand() * height
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(160,130,90,0.55)' : 'rgba(240,222,185,0.8)'
+    ctx.beginPath()
+    ctx.ellipse(sx, sy, 2 + rand() * 3.4, 1.4 + rand() * 2, rand() * 3, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.fillStyle = 'rgba(150,118,78,0.35)'
+  for (let lane = 0; lane < GRID.ROWS; lane++) {
+    for (let i = 0; i < 4; i++) {
+      const fx = left + width - 16 - i * 26 - rand() * 8
+      const fy = top + lane * cellH + cellH * 0.72 + (i % 2 === 0 ? -7 : 7)
+      ctx.beginPath()
+      ctx.ellipse(fx, fy, 6, 3.4, -0.25, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
 
-  // 球场白色边线（触线）
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)'
-  ctx.lineWidth = 3
-  ctx.strokeRect(left + 2, top + 2, width - 4, height - 4)
+  // ---- 草叶纹理 + 花丛（种子随机，避开土路）----
+  ctx.lineCap = 'round'
+  for (let i = 0; i < 210; i++) {
+    const gx = left + rand() * (width - roadW * 0.7)
+    const gy = top + 8 + rand() * (height - 12)
+    ctx.strokeStyle = rand() > 0.5 ? 'rgba(84,160,64,0.42)' : 'rgba(190,238,145,0.45)'
+    ctx.lineWidth = 1.5
+    for (const dx of [-3, 0, 3]) {
+      const gl = 3.5 + rand() * 4
+      ctx.beginPath()
+      ctx.moveTo(gx + dx * 0.5, gy)
+      ctx.quadraticCurveTo(gx + dx * 0.7, gy - gl * 0.6, gx + dx, gy - gl)
+      ctx.stroke()
+    }
+  }
+  ctx.lineCap = 'butt'
+  const petalColors = ['#FFD54F', '#F8BBD0', '#FFFFFF', '#FFAB91']
+  for (let i = 0; i < 30; i++) {
+    const fx = left + 12 + rand() * (width - roadW - 24)
+    const fy = top + 14 + rand() * (height - 24)
+    const petal = petalColors[Math.floor(rand() * petalColors.length)]
+    const s = 0.7 + rand() * 0.7
+    ctx.fillStyle = petal
+    for (let k = 0; k < 5; k++) {
+      const a = (Math.PI * 2 * k) / 5
+      ctx.beginPath()
+      ctx.arc(fx + Math.cos(a) * 3.4 * s, fy + Math.sin(a) * 3.4 * s, 2.3 * s, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.fillStyle = '#FFB300'
+    ctx.beginPath()
+    ctx.arc(fx, fy, 1.9 * s, 0, Math.PI * 2)
+    ctx.fill()
+  }
 
-  // 网格线（战术格子）
+  // ---- 柔和网格（弱化白线，靠棋盘纹分格）----
   ctx.strokeStyle = C.gridLine
   ctx.lineWidth = 1.5
   for (let lane = 0; lane <= GRID.ROWS; lane++) {
@@ -157,31 +262,206 @@ function buildBackground(engine: GameEngine, dpr: number) {
     ctx.stroke()
   }
 
-  // 农场篱笆静态门框（左侧, 跨全部车道）；门叶由 render() 每帧动态绘制
-  drawFenceFrame(ctx, left, top, height, cellH)
-
-  // 草地边缘小花（右侧；左侧让位给篱笆门）
-  ctx.save()
-  const flower = (fx: number, fy: number, petal: string) => {
-    ctx.fillStyle = petal
-    for (let i = 0; i < 5; i++) {
-      const a = (Math.PI * 2 * i) / 5
+  // ---- 树篱 + 圆树（顶边远景，压住草坪上沿）----
+  const bush = (bx: number, by: number, br: number, dark: boolean) => {
+    ctx.fillStyle = dark ? C.hedgeDark : C.hedgeLight
+    for (const [ox, oy, orr] of [[-0.55, 0.12, 0.62], [0, -0.18, 0.78], [0.55, 0.12, 0.62], [0, 0.22, 0.7]] as const) {
       ctx.beginPath()
-      ctx.arc(fx + Math.cos(a) * 4, fy + Math.sin(a) * 4, 2.6, 0, Math.PI * 2)
+      ctx.arc(bx + ox * br, by + oy * br, orr * br, 0, Math.PI * 2)
       ctx.fill()
     }
-    ctx.fillStyle = '#FFD54F'
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'
     ctx.beginPath()
-    ctx.arc(fx, fy, 2.2, 0, Math.PI * 2)
+    ctx.ellipse(bx - br * 0.25, by - br * 0.42, br * 0.42, br * 0.2, -0.4, 0, Math.PI * 2)
     ctx.fill()
   }
-  for (let lane = 0; lane < GRID.ROWS; lane++) {
-    flower(W - 12, top + lane * cellH + 10, '#FFE082')
+  for (let x = left + 20; x < W - 6; x += 44 + rand() * 30) {
+    bush(x, top + 4 + rand() * 9, 17 + rand() * 13, rand() > 0.5)
+    if (rand() > 0.55) {
+      ctx.fillStyle = rand() > 0.5 ? '#F8BBD0' : '#FFF59D'
+      ctx.beginPath()
+      ctx.arc(x + (rand() - 0.5) * 26, top + 2 + rand() * 12, 2.4, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
-  ctx.restore()
+  // 两棵圆树（左右角，树干 + 三层树冠 + 苹果点缀）
+  const tree = (tx: number, ty: number, ts: number) => {
+    ctx.fillStyle = '#8A6244'
+    roundRect(ctx, tx - 4 * ts, ty - 26 * ts, 8 * ts, 30 * ts, 3 * ts)
+    ctx.fill()
+    bush(tx, ty - 44 * ts, 30 * ts, false)
+    bush(tx - 16 * ts, ty - 30 * ts, 19 * ts, true)
+    bush(tx + 16 * ts, ty - 30 * ts, 19 * ts, false)
+    ctx.fillStyle = '#EF5350'
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath()
+      ctx.arc(tx + (rand() - 0.5) * 44 * ts, ty - (26 + rand() * 34) * ts, 2.6 * ts, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  tree(W - 34, top + 26, 0.92)
+  tree(left + 30, top + 22, 0.78)
+
+  // ---- 左侧小屋立面静态部分（门叶由 render 每帧动态绘制）----
+  drawHouseFrame(ctx, left, top, height, cellH)
+
+  // ---- 前景草 fringe（底边）+ 暖阳氛围 + 暗角 ----
+  ctx.strokeStyle = 'rgba(70,150,60,0.85)'
+  ctx.lineWidth = 2
+  ctx.lineCap = 'round'
+  for (let x = 4; x < W; x += 9) {
+    const gl = 7 + rand() * 9
+    ctx.beginPath()
+    ctx.moveTo(x, H)
+    ctx.quadraticCurveTo(x + 2, H - gl * 0.6, x + (rand() - 0.5) * 7, H - gl)
+    ctx.stroke()
+  }
+  ctx.lineCap = 'butt'
+  const warm = ctx.createRadialGradient(W * 0.82, -40, 60, W * 0.82, -40, W * 0.95)
+  warm.addColorStop(0, 'rgba(255,240,180,0.20)')
+  warm.addColorStop(1, 'rgba(255,240,180,0)')
+  ctx.fillStyle = warm
+  ctx.fillRect(0, 0, W, H)
+  const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.78)
+  vig.addColorStop(0, 'rgba(40,80,40,0)')
+  vig.addColorStop(1, 'rgba(40,80,40,0.14)')
+  ctx.fillStyle = vig
+  ctx.fillRect(0, 0, W, H)
 
   bgCache = { canvas: cv, key }
   return cv
+}
+
+/**
+ * 左侧小屋立面（静态，入背景缓存）· v108：
+ * 奶油墙面 + 红瓦屋檐 + 圆窗（窗帘/花箱）+ 石基；中段木门由 drawGateLeaf 动态绘制
+ */
+function drawHouseFrame(ctx: Ctx2D, x: number, top: number, height: number, cellH: number) {
+  const fw = Math.max(30, x - 10)
+  const fx = 4
+  const fy = top + height * 0.02
+  const fh = height * 0.96
+  const { gy, gEnd } = gateGeom(top, height, cellH)
+  ctx.save()
+
+  // 墙面
+  const wall = ctx.createLinearGradient(fx, 0, fx + fw, 0)
+  wall.addColorStop(0, '#F3DFC0')
+  wall.addColorStop(0.7, '#FBEED3')
+  wall.addColorStop(1, '#EFD3AC')
+  ctx.fillStyle = wall
+  roundRect(ctx, fx, fy, fw, fh, 8)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(160,116,72,0.45)'
+  ctx.lineWidth = 1.5
+  roundRect(ctx, fx, fy, fw, fh, 8)
+  ctx.stroke()
+  // 砖纹横线
+  ctx.strokeStyle = 'rgba(190,150,100,0.20)'
+  ctx.lineWidth = 1
+  for (let y = fy + 16; y < fy + fh - 8; y += 17) {
+    ctx.beginPath()
+    ctx.moveTo(fx + 3, y)
+    ctx.lineTo(fx + fw - 3, y)
+    ctx.stroke()
+  }
+  // 红瓦屋檐（顶部梯形 + 瓦楞）
+  ctx.fillStyle = '#D95F4B'
+  ctx.beginPath()
+  ctx.moveTo(fx - 3, fy + 16)
+  ctx.lineTo(fx + fw * 0.5, fy - 12)
+  ctx.lineTo(fx + fw + 5, fy + 16)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(140,50,36,0.55)'
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(255,255,255,0.30)'
+  ctx.lineWidth = 2
+  for (let i = 1; i <= 3; i++) {
+    ctx.beginPath()
+    ctx.moveTo(fx + (fw * i) / 4, fy + 16 - (28 * Math.min(i, 4 - i)) / 2)
+    ctx.lineTo(fx + (fw * i) / 4, fy + 15)
+    ctx.stroke()
+  }
+  // 石基
+  ctx.fillStyle = '#B8A88F'
+  roundRect(ctx, fx + 1, fy + fh - 15, fw - 2, 14, 4)
+  ctx.fill()
+  ctx.fillStyle = 'rgba(120,105,80,0.5)'
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath()
+    ctx.ellipse(fx + 9 + i * (fw - 16) / 3, fy + fh - 8, 5, 3.4, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // 圆窗 ×2（门上下）：木框 + 天蓝玻璃 + 十字窗棂 + 花箱
+  const win = (wy: number) => {
+    const cx = fx + fw / 2
+    const wr = Math.min(fw * 0.34, 19)
+    ctx.fillStyle = '#A9744A'
+    ctx.beginPath()
+    ctx.arc(cx, wy, wr + 3.5, 0, Math.PI * 2)
+    ctx.fill()
+    const glass = ctx.createRadialGradient(cx - wr * 0.4, wy - wr * 0.4, 2, cx, wy, wr)
+    glass.addColorStop(0, '#DFF6FE')
+    glass.addColorStop(1, '#8FD3EE')
+    ctx.fillStyle = glass
+    ctx.beginPath()
+    ctx.arc(cx, wy, wr, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = '#A9744A'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.moveTo(cx - wr, wy)
+    ctx.lineTo(cx + wr, wy)
+    ctx.moveTo(cx, wy - wr)
+    ctx.lineTo(cx, wy + wr)
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'
+    ctx.beginPath()
+    ctx.ellipse(cx - wr * 0.42, wy - wr * 0.48, wr * 0.3, wr * 0.14, -0.6, 0, Math.PI * 2)
+    ctx.fill()
+    // 花箱
+    ctx.fillStyle = '#8A6244'
+    roundRect(ctx, cx - wr - 2, wy + wr + 2, (wr + 2) * 2, 8, 3)
+    ctx.fill()
+    const cols = ['#F48FB1', '#FFD54F', '#EF5350', '#F48FB1', '#FFD54F']
+    cols.forEach((c, i) => {
+      ctx.fillStyle = c
+      ctx.beginPath()
+      ctx.arc(cx - wr + 4 + (i * (wr * 2 - 8)) / 4, wy + wr + 1, 3.4, 0, Math.PI * 2)
+      ctx.fill()
+    })
+  }
+  const upperSpace = gy - (fy + 20)
+  if (upperSpace > 56) win(fy + 20 + upperSpace / 2)
+  const lowerSpace = fy + fh - 16 - gEnd
+  if (lowerSpace > 56) win(gEnd + lowerSpace / 2)
+
+  // 门框柱（门上下压边，与门叶衔接）
+  ctx.fillStyle = '#A9744A'
+  roundRect(ctx, fx - 1, gy - 7, fw + 2, 9, 3)
+  ctx.fill()
+  roundRect(ctx, fx - 1, gEnd - 2, fw + 2, 9, 3)
+  ctx.fill()
+  // 藤蔓点缀（墙角爬藤 + 小叶）
+  ctx.strokeStyle = 'rgba(95,168,76,0.8)'
+  ctx.lineWidth = 2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(fx + fw - 4, fy + fh - 14)
+  ctx.quadraticCurveTo(fx + fw - 13, fy + fh - 60, fx + fw - 5, fy + fh - 104)
+  ctx.stroke()
+  ctx.fillStyle = '#7CC45F'
+  for (let i = 0; i < 5; i++) {
+    const ly = fy + fh - 26 - i * 19
+    ctx.beginPath()
+    ctx.ellipse(fx + fw - 9 + (i % 2) * 5, ly, 5, 3, i % 2 ? 0.7 : -0.7, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.lineCap = 'butt'
+  ctx.restore()
 }
 
 /** 篱笆门几何（静态门框与动态门叶共用） */
@@ -190,93 +470,6 @@ function gateGeom(top: number, height: number, cellH: number) {
   const gateH = Math.min(cellH * 1.15, fh * 0.42)
   const gy = top + height / 2 - gateH / 2
   return { fh, gateH, gy, gEnd: gy + gateH }
-}
-
-/**
- * 农场篱笆·静态门框（入背景离屏缓存）· v4：
- * 篱笆沿左边缘纵向延伸（走向 = 屏幕竖直），板条竖放、木桩直立圆头柱帽；
- * 中段门叶由 drawGateLeaf 每帧单独绘制（支持受击晃动/裂纹反馈）
- */
-function drawFenceFrame(ctx: Ctx2D, x: number, top: number, height: number, cellH: number) {
-  const fw = Math.max(30, x - 10) // 篱笆带宽
-  const fx = 4
-  const fy = top + height * 0.05
-  const { fh, gy, gEnd } = gateGeom(top, height, cellH)
-  const woodA = '#C79A6B'
-  const woodB = '#B98A5C'
-  ctx.save()
-
-  // 底部草影
-  ctx.fillStyle = 'rgba(93,64,55,0.10)'
-  roundRect(ctx, fx - 2, fy + fh - 5, fw + 8, 10, 5)
-  ctx.fill()
-
-  // ---- 竖板篱笆（三块长板贯穿上下，长轴沿篱笆走向；中段被门覆盖）----
-  const bw = Math.max(9, fw * 0.24)
-  const innerGap = Math.max(3, fw * 0.06)
-  const side = Math.max(2, (fw - 3 * bw - 2 * innerGap) / 2)
-  for (let k = 0; k < 3; k++) {
-    const bx = fx + side + k * (bw + innerGap)
-    ctx.fillStyle = k % 2 === 0 ? woodA : woodB
-    roundRect(ctx, bx, fy, bw, fh, Math.min(6, bw * 0.4))
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(111,78,55,0.28)'
-    ctx.lineWidth = 1
-    roundRect(ctx, bx, fy, bw, fh, Math.min(6, bw * 0.4))
-    ctx.stroke()
-    // 右缘高光（朝阳面，太阳在右上；与门叶受光方向一致）
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(bx + bw - 2, fy + 8)
-    ctx.lineTo(bx + bw - 2, fy + fh - 8)
-    ctx.stroke()
-  }
-
-  // ---- 直立木桩（圆头柱帽，分布在端头与门的上下，压在板条之上）----
-  const postW = Math.max(13, fw * 0.2)
-  const postH = postW * 2.2
-  const px = fx + fw / 2 - postW / 2
-  const post = (py: number) => {
-    const g = ctx.createLinearGradient(0, py, 0, py + postH)
-    g.addColorStop(0, '#DCB584')
-    g.addColorStop(1, woodB)
-    ctx.fillStyle = g
-    roundRect(ctx, px, py, postW, postH, postW * 0.42)
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(111,78,55,0.5)'
-    ctx.lineWidth = 1.5
-    roundRect(ctx, px, py, postW, postH, postW * 0.42)
-    ctx.stroke()
-    // 柱帽高光
-    ctx.strokeStyle = 'rgba(255,255,255,0.3)'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(px + 3, py + 3.5)
-    ctx.lineTo(px + postW - 3, py + 3.5)
-    ctx.stroke()
-  }
-  post(fy - postH * 0.18)          // 顶端
-  post(gy - postH * 0.78)          // 门上方（柱底压住门框上沿）
-  post(gEnd - postH * 0.22)        // 门下方（柱顶压住门框下沿）
-  post(fy + fh - postH * 0.82)     // 底端
-
-  // ---- 脚下草丛 ----
-  ctx.strokeStyle = '#7CB342'
-  ctx.lineWidth = 2
-  ctx.lineCap = 'round'
-  const tuft = (bx: number, by: number) => {
-    for (const [dx, dy] of [[-3, -6], [0, -8], [3, -6]]) {
-      ctx.beginPath()
-      ctx.moveTo(bx, by)
-      ctx.quadraticCurveTo(bx + dx * 0.4, by + dy * 0.6, bx + dx, by + dy)
-      ctx.stroke()
-    }
-  }
-  tuft(fx + fw * 0.55, fy + fh + 1)
-  tuft(fx + fw + 4, fy + fh + 1)
-  ctx.lineCap = 'butt'
-  ctx.restore()
 }
 
 /** 门叶裂纹折线（u,v 坐标）：防线 2 → 前 1 道；防线 1 → 全部 3 道 + 右缘缺角 */
@@ -489,11 +682,32 @@ const plantPen = new Pen()
 
 function drawPlant(ctx: Ctx2D, p: EnginePlant, x: number, y: number, cellR: number, t: number) {
   ctx.save()
-  // 摇摆
-  const wob = Math.sin(p.wobble + p.wobbleSeed) * 0.05
-  ctx.translate(x, y)
+  // 向日葵暖辉（呼吸脉动）
+  if (p.type === 'sunflower') {
+    const pulse = 0.16 + 0.07 * Math.sin(t * 0.003 + p.wobbleSeed)
+    const glow = ctx.createRadialGradient(x, y - cellR * 0.2, cellR * 0.3, x, y - cellR * 0.2, cellR * 1.9)
+    glow.addColorStop(0, `rgba(255,224,120,${pulse})`)
+    glow.addColorStop(1, 'rgba(255,224,120,0)')
+    ctx.fillStyle = glow
+    ctx.fillRect(x - cellR * 1.9, y - cellR * 2.1, cellR * 3.8, cellR * 3.8)
+  }
+  // 樱桃引信警示圈（收缩 + 闪烁，爆炸前兆）
+  if (p.type === 'cherry' && p.fuseTimer > 0) {
+    const k = Math.max(0, Math.min(1, p.fuseTimer / 2000))
+    ctx.strokeStyle = `rgba(244,67,54,${0.35 + 0.4 * Math.sin(t * 0.02)})`
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.ellipse(x, y + cellR * 0.55, cellR * (0.7 + k * 0.9), cellR * (0.28 + k * 0.36), 0, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  // 摇摆 + 呼吸挤压（以根部为支点，squash & stretch）
+  const wob = Math.sin(p.wobble + p.wobbleSeed) * 0.045
+  const breathe = Math.sin(p.wobble * 1.6 + p.wobbleSeed * 2)
+  const baseY = y + cellR * 1.02
+  ctx.translate(x, baseY)
   ctx.rotate(wob)
-  ctx.translate(-x, -y)
+  ctx.scale(1 + breathe * 0.022, 1 - breathe * 0.03)
+  ctx.translate(-x, -baseY)
   // 受击闪烁（整体透明度振荡，miniprogram 同款）
   if (p.hitFlash > 0) {
     ctx.globalAlpha = 0.5 + 0.5 * Math.sin(p.hitFlash / 20)
@@ -519,9 +733,16 @@ function drawPlant(ctx: Ctx2D, p: EnginePlant, x: number, y: number, cellR: numb
 // ============ 僵尸绘制（离屏精灵 + 弹跳/闪烁/死亡渐隐 + 类型受击特效） ============
 const HIT_FLASH_MS = 200
 
-function drawZombie(ctx: Ctx2D, z: EngineZombie, x: number, y: number, t: number, laneScale: number, dpr: number) {
+function drawZombie(ctx: Ctx2D, z: EngineZombie, x: number, y: number, t: number, laneScale: number, dpr: number, cellR: number) {
   const def = ZOMBIE_TYPES[z.type]
-  const r = def.radius * laneScale
+  // v108 体量对齐植物：按格高定身高（旧版按 radius 画，僵尸只有植物一半高）
+  const heightRatio = z.type === 'king' ? 1.28 : z.type === 'football' ? 1.1 : z.type === 'imp' ? 0.84 : z.type === 'dancer' ? 1.04 : 1.0
+  // 以植物基准半径 cellR 定高，宽屏/窄屏与植物体量比例一致
+  const targetH = cellR * 3.35 * heightRatio * laneScale
+  const drawSize = targetH / 0.62 // 角色占精灵画布高度约 62%
+  const r = targetH * 0.42 // 特效/音符/血条的基准半径
+  const groundY = y + cellR * 1.18
+  const cy = groundY - drawSize * 0.283 // 精灵中心 → 脚底对齐地面线
   ctx.save()
 
   // 死亡渐隐 + 放大
@@ -529,9 +750,9 @@ function drawZombie(ctx: Ctx2D, z: EngineZombie, x: number, y: number, t: number
     const ratio = Math.max(0, z.dyingTimer / 400)
     ctx.globalAlpha = ratio
     const grow = 1 + (1 - ratio) * 0.5
-    ctx.translate(x, y)
+    ctx.translate(x, cy)
     ctx.scale(grow, grow)
-    ctx.translate(-x, -y)
+    ctx.translate(-x, -cy)
   }
 
   // 受击弹跳（体轻弹得更高 / 重甲几乎不动，miniprogram 同款体感）
@@ -549,10 +770,10 @@ function drawZombie(ctx: Ctx2D, z: EngineZombie, x: number, y: number, t: number
     ctx.globalAlpha *= 0.5 + 0.5 * Math.sin(z.hitFlash / 20)
   }
 
-  // 行进颠簸 + 摇摆
-  const bob = Math.sin(z.wobble * 2 + z.wobbleSeed) * r * 0.04
-  const wob = Math.sin(z.wobble + z.wobbleSeed) * (z.state === 'walking' ? 0.06 : 0.1)
-  ctx.translate(x, y + bob)
+  // 行进颠簸 + 摇摆（啃食时更激烈）
+  const bob = Math.sin(z.wobble * 2 + z.wobbleSeed) * r * 0.055
+  const wob = Math.sin(z.wobble + z.wobbleSeed) * (z.state === 'walking' ? 0.05 : 0.09)
+  ctx.translate(x, cy + bob)
   ctx.rotate(wob)
 
   // 减速光环（被寒冰射手命中）
@@ -560,17 +781,24 @@ function drawZombie(ctx: Ctx2D, z: EngineZombie, x: number, y: number, t: number
     ctx.strokeStyle = 'rgba(79,195,247,0.7)'
     ctx.lineWidth = Math.max(2, r * 0.08)
     ctx.beginPath()
-    ctx.arc(0, 0, r * 1.05, 0, Math.PI * 2)
+    ctx.ellipse(0, 0, r * 1.02, r * 1.18, 0, 0, Math.PI * 2)
     ctx.stroke()
+    // 冰晶点缀
+    ctx.fillStyle = 'rgba(179,229,252,0.9)'
+    for (let i = 0; i < 5; i++) {
+      const a = (Math.PI * 2 * i) / 5 + t * 0.002
+      ctx.beginPath()
+      ctx.arc(Math.cos(a) * r * 1.02, Math.sin(a) * r * 1.18, r * 0.07, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
 
-  // 离屏精灵贴图
-  const spr = getZombieSprite(z.type, dpr)
+  // 离屏精灵贴图（行走双帧交替：摆臂 + 迈步）
+  const pose = (Math.floor((z.wobble + z.wobbleSeed) / (Math.PI / 2)) % 2) as 0 | 1
+  const spr = getZombieSprite(z.type, dpr, z.state === 'walking' ? pose : 0)
   if (spr) {
-    const drawSize = r * 3.09 // v96: 画布 2.8→3.6 等比放大（2.4×3.6/2.8），僵尸视觉尺寸不变
     ctx.drawImage(spr.canvas as CanvasImageSource, -drawSize / 2, -drawSize / 2, drawSize, drawSize)
   } else {
-    // 兜底：实心圆
     ctx.fillStyle = def.color
     ctx.beginPath()
     ctx.arc(0, 0, r, 0, Math.PI * 2)
@@ -578,8 +806,20 @@ function drawZombie(ctx: Ctx2D, z: EngineZombie, x: number, y: number, t: number
   }
   ctx.restore()
 
+  // 脚下尘土（行走时周期性扬起）
+  if (z.state === 'walking') {
+    const dustK = (Math.sin(z.wobble * 2 + z.wobbleSeed) + 1) / 2
+    ctx.save()
+    ctx.globalAlpha = 0.16 + dustK * 0.14
+    ctx.fillStyle = '#D8C9A3'
+    ctx.beginPath()
+    ctx.ellipse(x + r * 0.34, groundY + 2, r * (0.3 + dustK * 0.22), r * 0.11, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+
   // 舞王巡场音符（常态识别符号：头部两侧八分音符随步伐律动）
-  if (z.type === 'dancer' && z.state === 'walking' && r > 24) {
+  if (z.type === 'dancer' && z.state === 'walking') {
     const bobL = Math.sin(z.wobble * 2) * r * 0.09
     const bobR = Math.sin(z.wobble * 2 + Math.PI) * r * 0.09
     const sway = Math.cos(z.wobble) * r * 0.05
@@ -601,33 +841,36 @@ function drawZombie(ctx: Ctx2D, z: EngineZombie, x: number, y: number, t: number
       ctx.quadraticCurveTo(px + ns * 0.74, py - ns * 0.9, px + ns * 0.68, py - ns * 0.6)
       ctx.stroke()
     }
-    drawNote(x - r * 0.98 + sway, y - r * 1.02 + bobL, r * 0.18, '#6B3D74')
-    drawNote(x + r * 1.0 - sway, y - r * 1.18 + bobR, r * 0.17, '#6B3D74')
+    drawNote(x - r * 0.98 + sway, cy - r * 1.02 + bobL, r * 0.18, '#6B3D74')
+    drawNote(x + r * 1.0 - sway, cy - r * 1.18 + bobR, r * 0.17, '#6B3D74')
     ctx.restore()
   }
 
   // 类型受击特效（miniprogram 移植：星芒火花/锈屑/尘土/漆屑）
   if (z.hitFlash > 0 && z.state !== 'dying') {
-    drawZombieHitEffect(ctx, z, x, y, r)
+    drawZombieHitEffect(ctx, z, x, cy, r)
   }
 
-  // 血条（受伤时显示）
+  // 血条（受伤时显示，头顶上方）
   if (z.health < z.maxHealth && z.state !== 'dying') {
-    const barW = r * 1.4
-    const barH = 6
+    const barW = r * 1.5
+    const barH = 7
     const barX = x - barW / 2
-    const barY = y - r * 1.45
+    const barY = cy - targetH * 0.60
     const ratio = Math.max(0, z.health / z.maxHealth)
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'
-    roundRect(ctx, barX, barY, barW, barH, 3)
+    ctx.fillStyle = 'rgba(0,0,0,0.32)'
+    roundRect(ctx, barX, barY, barW, barH, 3.5)
     ctx.fill()
     ctx.fillStyle = ratio > 0.5 ? '#66BB6A' : ratio > 0.25 ? '#FFB74D' : '#E57373'
     if (ratio > 0) {
-      roundRect(ctx, barX, barY, barW * ratio, barH, 3)
+      roundRect(ctx, barX, barY, Math.max(barH, barW * ratio), barH, 3.5)
       ctx.fill()
     }
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'
+    ctx.lineWidth = 1
+    roundRect(ctx, barX, barY, barW, barH, 3.5)
+    ctx.stroke()
   }
-  void t
 }
 
 /** 类型受击特效（参照设定图状态图标：铁桶星芒+锈屑 / 小鬼尘土 / 橄榄球漆屑 / 舞王音符） */
@@ -719,6 +962,77 @@ function drawZombieHitEffect(ctx: Ctx2D, z: EngineZombie, x: number, y: number, 
   ctx.restore()
 }
 
+
+// ============ 氛围动态层（v108：漂移云 / 花粉光点 / 蝴蝶） ============
+function drawAmbientBack(ctx: Ctx2D, engine: GameEngine, t: number, cw: number) {
+  const { top } = engine.layout
+  ctx.save()
+  // 漂移云朵（树篱上方缓行）
+  const cloud = (cx: number, cy: number, sc: number, alpha: number) => {
+    ctx.save()
+    ctx.globalAlpha = alpha
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(cx, cy, 13 * sc, 0, Math.PI * 2)
+    ctx.arc(cx + 15 * sc, cy - 6 * sc, 10 * sc, 0, Math.PI * 2)
+    ctx.arc(cx + 28 * sc, cy, 11 * sc, 0, Math.PI * 2)
+    ctx.arc(cx + 14 * sc, cy + 5 * sc, 11 * sc, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+  const drift1 = ((t * 0.008) % (cw + 220)) - 110
+  const drift2 = ((t * 0.005 + cw * 0.55) % (cw + 220)) - 110
+  cloud(drift1, Math.max(14, top * 0.55), 0.9, 0.92)
+  cloud(drift2, Math.max(10, top * 0.4), 0.62, 0.75)
+  // 花粉光点（阳光下浮尘，种子定位 + 正弦漂移）
+  const { left, width, height } = engine.layout
+  for (let i = 0; i < 26; i++) {
+    const seedX = ((i * 137.5) % 100) / 100
+    const seedY = ((i * 89.3) % 100) / 100
+    const px = left + seedX * width + Math.sin(t * 0.0006 + i * 1.7) * 16
+    const py = top + seedY * height + Math.cos(t * 0.0008 + i * 2.3) * 10
+    const tw = 0.25 + 0.55 * Math.abs(Math.sin(t * 0.0016 + i * 2.1))
+    ctx.globalAlpha = tw * 0.5
+    ctx.fillStyle = '#FFF6C9'
+    ctx.beginPath()
+    ctx.arc(px, py, 1.8, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawAmbientFront(ctx: Ctx2D, engine: GameEngine, t: number) {
+  const { left, top, width, height } = engine.layout
+  ctx.save()
+  // 蝴蝶 ×2（李萨如轨迹 + 翅膀扇动）
+  const butterfly = (phase: number, color: string, scale: number) => {
+    const bx = left + width * (0.5 + 0.36 * Math.sin(t * 0.00021 + phase))
+    const by = top + height * (0.42 + 0.3 * Math.sin(t * 0.00037 + phase * 2))
+    const flap = Math.abs(Math.sin(t * 0.02 + phase)) * 0.85 + 0.15
+    ctx.save()
+    ctx.translate(bx, by + Math.sin(t * 0.004 + phase) * 4)
+    ctx.rotate(Math.cos(t * 0.00021 + phase) * 0.35)
+    ctx.fillStyle = color
+    for (const side of [-1, 1]) {
+      ctx.save()
+      ctx.scale(side * flap, 1)
+      ctx.beginPath()
+      ctx.ellipse(6 * scale, -3 * scale, 6.5 * scale, 4.2 * scale, -0.5, 0, Math.PI * 2)
+      ctx.ellipse(5 * scale, 3.4 * scale, 5 * scale, 3.4 * scale, 0.5, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+    ctx.fillStyle = '#5D4037'
+    ctx.beginPath()
+    ctx.ellipse(0, 0, 1.8 * scale, 5 * scale, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+  butterfly(0, 'rgba(244,143,177,0.92)', 1)
+  butterfly(2.6, 'rgba(129,212,250,0.92)', 0.8)
+  ctx.restore()
+}
+
 // ============ 主渲染 ============
 export function render(ctx: CanvasRenderingContext2D, engine: GameEngine, dpr: number) {
   const { width: cw, height: ch } = cssSize(engine)
@@ -742,6 +1056,9 @@ export function render(ctx: CanvasRenderingContext2D, engine: GameEngine, dpr: n
     const t = Date.now()
     const cellR = Math.min(engine.layout.cellW, engine.layout.cellH) * 0.3
 
+    // 氛围后层（云/花粉，在角色之下）
+    drawAmbientBack(ctx, engine, t, cw)
+
     // 篱笆门叶（动态：受击晃动/裂纹/白闪）
     drawGateLeaf(ctx, engine, t)
 
@@ -758,17 +1075,21 @@ export function render(ctx: CanvasRenderingContext2D, engine: GameEngine, dpr: n
     for (const pr of engine.projectiles) {
       try {
         ctx.save()
-        if (pr.kind === 'fire') {
-          // 拖尾
-          for (let k = 1; k <= 3; k++) {
-            ctx.globalAlpha = 0.25 / k
-            ctx.fillStyle = '#FF8A65'
-            ctx.beginPath()
-            ctx.arc(pr.x - k * 9, pr.y, pr.radius - k, 0, Math.PI * 2)
-            ctx.fill()
-          }
-          ctx.globalAlpha = 1
+        // 拖尾（火=火星 / 冰=寒气 / 豌豆=叶影）
+        for (let k = 1; k <= 4; k++) {
+          ctx.globalAlpha = 0.30 / k
+          ctx.fillStyle = pr.kind === 'fire' ? '#FF8A65' : pr.kind === 'ice' ? '#B3E5FC' : '#AED581'
+          ctx.beginPath()
+          ctx.arc(pr.x - k * 8, pr.y + Math.sin(t * 0.02 + k) * 1.6, Math.max(1.5, pr.radius - k * 1.4), 0, Math.PI * 2)
+          ctx.fill()
         }
+        ctx.globalAlpha = 1
+        // 光晕
+        const halo = ctx.createRadialGradient(pr.x, pr.y, 1, pr.x, pr.y, pr.radius * 2.1)
+        halo.addColorStop(0, pr.kind === 'fire' ? 'rgba(255,160,80,0.45)' : pr.kind === 'ice' ? 'rgba(140,220,255,0.45)' : 'rgba(170,230,130,0.40)')
+        halo.addColorStop(1, 'rgba(255,255,255,0)')
+        ctx.fillStyle = halo
+        ctx.fillRect(pr.x - pr.radius * 2.1, pr.y - pr.radius * 2.1, pr.radius * 4.2, pr.radius * 4.2)
         const grad = ctx.createRadialGradient(pr.x - pr.radius * 0.3, pr.y - pr.radius * 0.3, 1, pr.x, pr.y, pr.radius)
         grad.addColorStop(0, '#FFFFFF')
         grad.addColorStop(0.35, pr.color)
@@ -797,9 +1118,12 @@ export function render(ctx: CanvasRenderingContext2D, engine: GameEngine, dpr: n
     for (const z of sorted) {
       const pos = zombiePos(engine, z)
       try {
-        drawZombie(ctx, z, pos.x, pos.y, t, pos.scale, dpr)
+        drawZombie(ctx, z, pos.x, pos.y, t, pos.scale, dpr, cellR)
       } catch { /* 逐实体隔离 */ }
     }
+
+    // 氛围前层（蝴蝶，在角色之上）
+    drawAmbientFront(ctx, engine, t)
 
     // 阳光
     for (const s of engine.suns) {

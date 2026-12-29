@@ -23,9 +23,9 @@ const UNIT = 50 // 基准单位（全部比例基于此）
 const PZ = {
   OUTLINE: '#39412C',
   OUT_JK: '#22304A',
-  JK: '#4E6FA8',
-  JK_LIGHT: '#6284B8',
-  JK_DARK: '#38517A',
+  JK: '#5B84C4',
+  JK_LIGHT: '#7FA3D8',
+  JK_DARK: '#42659A',
   SHIRT: '#EFEAD9',
   TIE: '#C62828',
   TIE_DARK: '#9E1F1F',
@@ -38,11 +38,11 @@ const PZ = {
   HAIR: '#3A4230',
   WRINKLE: 'rgba(70,82,52,0.55)',
   SKIN: {
-    bucket: { light: '#B5C98F', dark: '#6E8452' },
-    imp: { light: '#C3D6A0', dark: '#84976A' },
-    football: { light: '#9DB77E', dark: '#5E7A48' },
-    dancer: { light: '#B8CF94', dark: '#7C925C' },
-    king: { light: '#A9C487', dark: '#6E8A50' },
+    bucket: { light: '#CBE3A4', dark: '#7E9A5C' },
+    imp: { light: '#D8EAB4', dark: '#93A978' },
+    football: { light: '#B9D18F', dark: '#6E8A52' },
+    dancer: { light: '#CEE5A6', dark: '#8AA668' },
+    king: { light: '#C2DC9A', dark: '#7E9A5C' },
   } as Record<ZombieType, { light: string; dark: string }>,
   BODY: {
     bucket: { bodyW: 0.44, armLen: 0.34, armRot: 0.38, legW: 0.15 },
@@ -55,6 +55,7 @@ const PZ = {
 
 interface ZState {
   type: ZombieType
+  pose: 0 | 1 // v108 行走双帧：手臂摆动 + 双腿开合/抬脚交替
   ctx: Ctx2D
   canvas: OffscreenCanvas | HTMLCanvasElement
   U: number
@@ -91,10 +92,10 @@ function mainStroke(ctx: Ctx2D, pen: Pen) {
 
 /** 离屏渲染总入口（orchestrator） */
 export function renderZombieToOffscreen(
-  type: ZombieType, dpr: number, skin: string,
+  type: ZombieType, dpr: number, skin: string, pose: 0 | 1 = 0,
 ): ZombieSprite | null {
   const pen = new Pen()
-  const Z = setup(type, dpr, skin, pen)
+  const Z = setup(type, dpr, skin, pen, pose)
   if (!Z) return null
   sack(Z, pen)
   cape(Z, pen)
@@ -111,7 +112,7 @@ export function renderZombieToOffscreen(
 }
 
 // ============ 画布建立 + 超采样 + 描边基准 + 地面阴影 ============
-function setup(type: ZombieType, dpr: number, skin: string, pen: Pen): ZState | null {
+function setup(type: ZombieType, dpr: number, skin: string, pen: Pen, pose: 0 | 1 = 0): ZState | null {
   const ss = Math.max(0.5, dpr) * OFFSCREEN.SUPERSAMPLE
   const size = UNIT * 3.6 // v96: 2.8→3.6 容纳橄榄球旗杆（消费端 drawSize 等比 ×3.6/2.8）
   const canvas = makeCanvas(Math.round(size * ss), Math.round(size * ss))
@@ -131,7 +132,7 @@ function setup(type: ZombieType, dpr: number, skin: string, pen: Pen): ZState | 
 
   const tone = PZ.SKIN[type] ?? PZ.SKIN.bucket
   return {
-    type, ctx, canvas, U: UNIT, skin,
+    type, pose, ctx, canvas, U: UNIT, skin,
     skinLight: tone.light, skinDark: tone.dark,
     B: PZ.BODY[type] ?? PZ.BODY.bucket,
     headRX: 0, headRY: 0, headCY: 0, eyeY: 0, eyeDX: 0, eyeR: 0, mouthY: 0,
@@ -255,7 +256,9 @@ function arms(Z: ZState, pen: Pen) {
     Z.type === 'dancer' ? COLORS.Z_DN_SUIT_DARK :
     Z.type === 'king' ? COLORS.Z_KING_ROBE_DARK : PZ.JK_DARK
   for (const side of [-1, 1]) {
-    const rot = side * armRot
+    // v108 行走摆臂：pose 决定哪侧手臂抬起（僵尸式前伸摆动）
+    const swing = ((side === 1) === (Z.pose === 0) ? 0.30 : -0.14)
+    const rot = side * (armRot + swing)
     const sg = ctx.createLinearGradient(-U * 0.1, 0, U * 0.1, 0)
     sg.addColorStop(0, sleeve)
     sg.addColorStop(1, sleeveDark)
@@ -271,8 +274,8 @@ function arms(Z: ZState, pen: Pen) {
     ctx.ellipse(0, U * Z.B.armLen * 0.88, U * 0.088, U * 0.055, 0, 0, Math.PI * 2)
     ctx.fill(); ctx.stroke()
     ctx.restore()
-    const hx = side * (armX + U * 0.04 + Math.sin(armRot) * U * Z.B.armLen * 0.98)
-    const hy = armY + Math.cos(armRot) * U * Z.B.armLen * 0.98
+    const hx = side * (armX + U * 0.04 + Math.sin(armRot + swing) * U * Z.B.armLen * 0.98)
+    const hy = armY + Math.cos(armRot + swing) * U * Z.B.armLen * 0.98
     ctx.fillStyle = Z.skin
     ctx.beginPath()
     ctx.arc(hx, hy, U * 0.095, 0, Math.PI * 2)
@@ -471,17 +474,22 @@ function legs(Z: ZState, pen: Pen) {
     Z.type === 'football' ? COLORS.Z_FH_CLEAT :
     Z.type === 'dancer' ? COLORS.Z_DN_SHOE : PZ.SHOES
   pen.set(ctx, pantsOut, pen.w(STROKE.MAIN) * 0.82)
+  // v108 行走双帧：pose0 双腿张开迈步 / pose1 收拢，一侧脚抬起
+  const spread = Z.pose === 0 ? 0.25 : 0.14
+  const liftSide = Z.pose === 0 ? -1 : 1
   for (const s of [-1, 1]) {
-    const lx = s * U * 0.19
+    const lx = s * U * spread
+    const lift = s === liftSide ? U * 0.05 : 0
     ctx.fillStyle = pants
     ctx.beginPath()
-    safeRoundRect(ctx, lx - U * Z.B.legW, U * 0.52, U * Z.B.legW * 2, U * 0.40, U * Z.B.legW * 0.8)
+    safeRoundRect(ctx, lx - U * Z.B.legW, U * 0.52 - lift, U * Z.B.legW * 2, U * 0.40, U * Z.B.legW * 0.8)
     ctx.fill(); ctx.stroke()
   }
   ctx.fillStyle = shoe
   for (const s of [-1, 1]) {
+    const lift = s === liftSide ? U * 0.05 : 0
     ctx.beginPath()
-    ctx.ellipse(s * U * 0.21, U * 0.94, U * 0.13, U * 0.085, s * 0.14, 0, Math.PI * 2)
+    ctx.ellipse(s * U * (spread + 0.02), U * 0.94 - lift, U * 0.14, U * 0.09, s * 0.14, 0, Math.PI * 2)
     ctx.fill(); ctx.stroke()
   }
   // 舞王手杖（金色杖头 + 深色杖杆，附图特征）
