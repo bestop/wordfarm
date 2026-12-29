@@ -305,6 +305,96 @@ function buildBackground(engine: GameEngine, dpr: number) {
   // ---- 左侧小屋立面静态部分（门叶由 render 每帧动态绘制）----
   drawHouseFrame(ctx, left, top, height, cellH)
 
+  // ---- 尖桩篱笆（小屋上下向草坪延伸，框住农场）----
+  const picketRun = (y0: number, len: number) => {
+    const ph = Math.min(30, cellH * 0.26)
+    // 横梁 ×2
+    ctx.fillStyle = '#C79A6B'
+    roundRect(ctx, left - 4, y0 + ph * 0.28, len, 5, 2)
+    ctx.fill()
+    roundRect(ctx, left - 4, y0 + ph * 0.68, len, 5, 2)
+    ctx.fill()
+    // 尖桩
+    for (let x = left - 2; x < left + len - 6; x += 17) {
+      const pw = 10
+      ctx.fillStyle = '#DDBB8A'
+      ctx.beginPath()
+      ctx.moveTo(x, y0 + ph)
+      ctx.lineTo(x, y0 + 6)
+      ctx.lineTo(x + pw / 2, y0)
+      ctx.lineTo(x + pw, y0 + 6)
+      ctx.lineTo(x + pw, y0 + ph)
+      ctx.closePath()
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(140,100,64,0.5)'
+      ctx.lineWidth = 1
+      ctx.stroke()
+      ctx.fillStyle = 'rgba(255,255,255,0.28)'
+      ctx.fillRect(x + pw - 3, y0 + 7, 2, ph - 9)
+    }
+    // 篱笆脚草簇
+    ctx.strokeStyle = 'rgba(95,168,76,0.8)'
+    ctx.lineWidth = 1.8
+    ctx.lineCap = 'round'
+    for (let x = left + 4; x < left + len; x += 23) {
+      for (const dx of [-3, 0, 3]) {
+        ctx.beginPath()
+        ctx.moveTo(x, y0 + ph + 2)
+        ctx.quadraticCurveTo(x + dx * 0.6, y0 + ph - 3, x + dx, y0 + ph - 6)
+        ctx.stroke()
+      }
+    }
+    ctx.lineCap = 'butt'
+  }
+  picketRun(top + 4, Math.min(cellW * 1.15, 190))
+  picketRun(top + height - Math.min(30, cellH * 0.26) - 4, Math.min(cellW * 1.15, 190))
+
+  // ---- 门前石板路（从木门踏入草坪）----
+  const { gy: gateTopY, gateH: gateHH } = gateGeom(top, height, cellH)
+  const pathY = gateTopY + gateHH * 0.82
+  for (let i = 0; i < 4; i++) {
+    const sx = left + 14 + i * (cellW * 0.24)
+    const sy = pathY + Math.sin(i * 1.4) * 5
+    const sr = 15 - i * 1.6
+    ctx.fillStyle = 'rgba(90,110,70,0.25)'
+    ctx.beginPath()
+    ctx.ellipse(sx, sy + 3, sr, sr * 0.42, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#D8D2C4'
+    ctx.beginPath()
+    ctx.ellipse(sx, sy, sr, sr * 0.44, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(150,140,120,0.6)'
+    ctx.lineWidth = 1.2
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'
+    ctx.beginPath()
+    ctx.ellipse(sx - sr * 0.3, sy - sr * 0.16, sr * 0.42, sr * 0.16, -0.2, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // ---- 屋前花坛（小屋右缘土壤带 + 花丛）----
+  ctx.fillStyle = 'rgba(150,110,72,0.55)'
+  roundRect(ctx, left - 9, top + height * 0.1, 11, height * 0.8, 5)
+  ctx.fill()
+  const bedCols = ['#F48FB1', '#FFD54F', '#EF5350', '#BA68C8', '#FFFFFF']
+  for (let i = 0; i < 16; i++) {
+    const bx = left - 4 + (rand() - 0.5) * 7
+    const by = top + height * 0.12 + rand() * height * 0.76
+    ctx.fillStyle = '#6FB457'
+    ctx.beginPath()
+    ctx.arc(bx, by, 4.6, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = bedCols[Math.floor(rand() * bedCols.length)]
+    ctx.beginPath()
+    ctx.arc(bx, by - 2, 2.8, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#FFF59D'
+    ctx.beginPath()
+    ctx.arc(bx, by - 2, 1.1, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
   // ---- 前景草 fringe（底边）+ 暖阳氛围 + 暗角 ----
   ctx.strokeStyle = 'rgba(70,150,60,0.85)'
   ctx.lineWidth = 2
@@ -356,15 +446,27 @@ function drawHouseFrame(ctx: Ctx2D, x: number, top: number, height: number, cell
   ctx.lineWidth = 1.5
   roundRect(ctx, fx, fy, fw, fh, 8)
   ctx.stroke()
-  // 砖纹横线
-  ctx.strokeStyle = 'rgba(190,150,100,0.20)'
-  ctx.lineWidth = 1
-  for (let y = fy + 16; y < fy + fh - 8; y += 17) {
+  // 横向木挂板（每块板下缘投影 + 上缘高光）
+  for (let y = fy + 18; y < fy + fh - 10; y += 16) {
+    ctx.strokeStyle = 'rgba(180,140,92,0.35)'
+    ctx.lineWidth = 1.4
     ctx.beginPath()
     ctx.moveTo(fx + 3, y)
     ctx.lineTo(fx + fw - 3, y)
     ctx.stroke()
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(fx + 3, y + 1.6)
+    ctx.lineTo(fx + fw - 3, y + 1.6)
+    ctx.stroke()
   }
+  // 转角立柱（白色饰边）
+  ctx.fillStyle = '#FFF8EA'
+  roundRect(ctx, fx + fw - 7, fy + 10, 6, fh - 24, 3)
+  ctx.fill()
+  roundRect(ctx, fx + 1, fy + 10, 6, fh - 24, 3)
+  ctx.fill()
   // 红瓦屋檐（顶部梯形 + 瓦楞）
   ctx.fillStyle = '#D95F4B'
   ctx.beginPath()
@@ -384,6 +486,37 @@ function drawHouseFrame(ctx: Ctx2D, x: number, top: number, height: number, cell
     ctx.lineTo(fx + (fw * i) / 4, fy + 15)
     ctx.stroke()
   }
+  // 瓦片弧行（鱼鳞瓦）
+  ctx.strokeStyle = 'rgba(150,55,40,0.45)'
+  ctx.lineWidth = 1.3
+  for (const rowY of [fy + 4, fy + 11]) {
+    for (let x = fx + 4; x < fx + fw; x += 11) {
+      ctx.beginPath()
+      ctx.arc(x + 5, rowY, 5.5, Math.PI * 0.08, Math.PI * 0.92)
+      ctx.stroke()
+    }
+  }
+  // 屋脊帽
+  ctx.fillStyle = '#B84A38'
+  ctx.beginPath()
+  ctx.ellipse(fx + fw * 0.5, fy - 11, 9, 4.5, 0, 0, Math.PI * 2)
+  ctx.fill()
+  // 烟囱（砖身 + 帽沿；炊烟在动态层）
+  const chX = fx + fw * 0.74
+  ctx.fillStyle = '#C46A52'
+  roundRect(ctx, chX - 7, fy - 26, 14, 24, 2)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(140,70,50,0.5)'
+  ctx.lineWidth = 1
+  for (const by of [fy - 19, fy - 12]) {
+    ctx.beginPath()
+    ctx.moveTo(chX - 7, by)
+    ctx.lineTo(chX + 7, by)
+    ctx.stroke()
+  }
+  ctx.fillStyle = '#A8543F'
+  roundRect(ctx, chX - 9, fy - 30, 18, 6, 2)
+  ctx.fill()
   // 石基
   ctx.fillStyle = '#B8A88F'
   roundRect(ctx, fx + 1, fy + fh - 15, fw - 2, 14, 4)
@@ -410,6 +543,15 @@ function drawHouseFrame(ctx: Ctx2D, x: number, top: number, height: number, cell
     ctx.beginPath()
     ctx.arc(cx, wy, wr, 0, Math.PI * 2)
     ctx.fill()
+    // 粉色窗帘（两侧垂幔）
+    ctx.fillStyle = 'rgba(248,187,208,0.92)'
+    for (const sd of [-1, 1]) {
+      ctx.beginPath()
+      ctx.moveTo(cx + sd * wr, wy - wr * 0.72)
+      ctx.quadraticCurveTo(cx + sd * wr * 0.42, wy - wr * 0.25, cx + sd * wr * 0.78, wy + wr * 0.55)
+      ctx.quadraticCurveTo(cx + sd * wr * 0.95, wy + wr * 0.1, cx + sd * wr, wy - wr * 0.72)
+      ctx.fill()
+    }
     ctx.strokeStyle = '#A9744A'
     ctx.lineWidth = 2.4
     ctx.beginPath()
@@ -438,6 +580,32 @@ function drawHouseFrame(ctx: Ctx2D, x: number, top: number, height: number, cell
   if (upperSpace > 56) win(fy + 20 + upperSpace / 2)
   const lowerSpace = fy + fh - 16 - gEnd
   if (lowerSpace > 56) win(gEnd + lowerSpace / 2)
+
+  // 门侧灯笼（支架 + 灯体；暖辉在动态层闪烁）
+  const lampX = fx + fw - 3
+  const lampY = gy + 16
+  ctx.strokeStyle = '#6F4E37'
+  ctx.lineWidth = 2.4
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(lampX - 8, lampY - 20)
+  ctx.quadraticCurveTo(lampX + 5, lampY - 22, lampX + 6, lampY - 13)
+  ctx.stroke()
+  ctx.lineCap = 'butt'
+  ctx.fillStyle = '#FFECB3'
+  roundRect(ctx, lampX, lampY - 13, 12, 16, 4)
+  ctx.fill()
+  ctx.strokeStyle = '#8A6244'
+  ctx.lineWidth = 1.6
+  roundRect(ctx, lampX, lampY - 13, 12, 16, 4)
+  ctx.stroke()
+  ctx.fillStyle = '#D95F4B'
+  ctx.beginPath()
+  ctx.moveTo(lampX - 2, lampY - 12)
+  ctx.lineTo(lampX + 6, lampY - 19)
+  ctx.lineTo(lampX + 14, lampY - 12)
+  ctx.closePath()
+  ctx.fill()
 
   // 门框柱（门上下压边，与门叶衔接）
   ctx.fillStyle = '#A9744A'
@@ -580,22 +748,53 @@ function drawGateLeaf(ctx: Ctx2D, engine: GameEngine, t: number) {
   ctx.moveTo(GX(1) - 1.5, gTop(1) + 4)
   ctx.lineTo(GX(1) - 1.5, gBot(1) - 4)
   ctx.stroke()
-  // 合页扣带（左侧门轴处探出，压在厚度侧面之上）
-  ctx.fillStyle = woodDeep
-  roundRect(ctx, gxx - 7.5, gy + gateH * 0.16, 9.5, gateH * 0.09, 2.5)
-  ctx.fill()
-  roundRect(ctx, gxx - 7.5, gy + gateH * 0.75, 9.5, gateH * 0.09, 2.5)
-  ctx.fill()
+  // 木纹（每块竖板一道波浪纹）
+  ctx.strokeStyle = 'rgba(140,100,64,0.35)'
+  ctx.lineWidth = 1.1
+  for (let i = 0; i < pn; i++) {
+    const u = (i + 0.5) * (pu + gu)
+    ctx.beginPath()
+    for (let v = 0.08; v <= 0.92; v += 0.12) {
+      const wx = GX(u) + Math.sin(v * 9 + i * 2.1) * 1.6
+      const wy = gTop(u) + gH(u) * v
+      if (v === 0.08) ctx.moveTo(wx, wy)
+      else ctx.lineTo(wx, wy)
+    }
+    ctx.stroke()
+  }
+  // 铁艺合页带（深色金属 + 铆钉，左侧门轴探出）
+  for (const hy of [0.16, 0.75]) {
+    const y0 = gy + gateH * hy
+    ctx.fillStyle = '#4A3A30'
+    roundRect(ctx, gxx - 7.5, y0, gww * 0.34, gateH * 0.075, 3)
+    ctx.fill()
+    ctx.fillStyle = '#C9B8A3'
+    for (const rx of [0.02, 0.14, 0.26]) {
+      ctx.beginPath()
+      ctx.arc(gxx + gww * rx, y0 + gateH * 0.037, 2, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
   // 门闩 + 金色把手（全在右缘 = 朝向僵尸来向的操作面）
   ctx.fillStyle = woodDeep
   quadUV(0.9, 0.38, 0.955, 0.64)
   ctx.fill()
-  ctx.fillStyle = '#FFD54F'
+  // 圆环把手（金环垂挂）
+  const ringX = GX(0.928)
+  const ringY = gTop(0.928) + gH(0.928) * 0.51
+  ctx.fillStyle = '#8A6244'
   ctx.beginPath()
-  ctx.arc(GX(0.928), gTop(0.928) + gH(0.928) * 0.51, 3.8, 0, Math.PI * 2)
+  ctx.arc(ringX, ringY - 6, 3.2, 0, Math.PI * 2)
   ctx.fill()
-  ctx.strokeStyle = woodDeep
-  ctx.lineWidth = 1
+  ctx.strokeStyle = '#E8B93C'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.arc(ringX, ringY + 2, 6.5, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(255,240,180,0.85)'
+  ctx.lineWidth = 1.2
+  ctx.beginPath()
+  ctx.arc(ringX, ringY + 2, 6.5, Math.PI * 1.05, Math.PI * 1.55)
   ctx.stroke()
   // 门上部小爱心（X 斜撑上三角留白处，白色光晕衬底更醒目）
   const heartX = GX(0.5)
@@ -984,6 +1183,22 @@ function drawAmbientBack(ctx: Ctx2D, engine: GameEngine, t: number, cw: number) 
   const drift2 = ((t * 0.005 + cw * 0.55) % (cw + 220)) - 110
   cloud(drift1, Math.max(14, top * 0.55), 0.9, 0.92)
   cloud(drift2, Math.max(10, top * 0.4), 0.62, 0.75)
+  // 烟囱炊烟（小屋屋顶，袅袅上升）
+  const { left: hLeft, height: hHeight } = engine.layout
+  const fw = Math.max(30, hLeft - 10)
+  const chX = 4 + fw * 0.74
+  const chY = top + hHeight * 0.02 - 30
+  for (let i = 0; i < 5; i++) {
+    const k = ((t * 0.00016 + i / 5) % 1)
+    const px = chX + Math.sin(k * 6 + i) * 5 + k * 16
+    const py = chY - k * 44
+    ctx.globalAlpha = (1 - k) * 0.42
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(px, py, 3.5 + k * 8, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
   // 花粉光点（阳光下浮尘，种子定位 + 正弦漂移）
   const { left, width, height } = engine.layout
   for (let i = 0; i < 26; i++) {
@@ -1002,8 +1217,18 @@ function drawAmbientBack(ctx: Ctx2D, engine: GameEngine, t: number, cw: number) 
 }
 
 function drawAmbientFront(ctx: Ctx2D, engine: GameEngine, t: number) {
-  const { left, top, width, height } = engine.layout
+  const { left, top, width, height, cellH } = engine.layout
   ctx.save()
+  // 门侧灯笼暖辉（呼吸闪烁）
+  const { gy } = gateGeom(top, height, cellH)
+  const lampX = left - 4
+  const lampY = gy + 11
+  const flick = 0.30 + 0.08 * Math.sin(t * 0.006) + 0.04 * Math.sin(t * 0.017)
+  const lampGlow = ctx.createRadialGradient(lampX, lampY, 2, lampX, lampY, 46)
+  lampGlow.addColorStop(0, `rgba(255,214,120,${flick})`)
+  lampGlow.addColorStop(1, 'rgba(255,214,120,0)')
+  ctx.fillStyle = lampGlow
+  ctx.fillRect(lampX - 46, lampY - 46, 92, 92)
   // 蝴蝶 ×2（李萨如轨迹 + 翅膀扇动）
   const butterfly = (phase: number, color: string, scale: number) => {
     const bx = left + width * (0.5 + 0.36 * Math.sin(t * 0.00021 + phase))
