@@ -1423,42 +1423,6 @@
   outline: 2.5rpx dashed rgba(255, 255, 255, 0.55);
   outline-offset: -7rpx;
 }
-/* Hero 吉祥物三人组（横幅底部居中叠加，射手/坚果探头、向日葵 C 位） */
-.hero-mascots {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 14rpx;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 3;
-}
-.mascot {
-  border-radius: 50%;
-  border: 4rpx solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 10rpx 24rpx rgba(93, 64, 55, 0.25);
-  background: #FFF9EC;
-}
-.mascot--main {
-  width: 132rpx;
-  height: 132rpx;
-  z-index: 2;
-}
-.mascot--side {
-  width: 92rpx;
-  height: 92rpx;
-  margin-bottom: 6rpx;
-}
-.mascot--l {
-  margin-right: -18rpx;
-  transform: rotate(-6deg);
-}
-.mascot--r {
-  margin-left: -18rpx;
-  transform: rotate(6deg);
-}
 /* 奖励球礼物图标 */
 .fab-gift {
   width: 72%;
@@ -1527,10 +1491,6 @@
   box-shadow: 0 16rpx 36rpx rgba(90, 150, 220, 0.22);
 }
 .hero-vs-text { font-size: 76rpx; }
-.hero-mascots { bottom: 12rpx; }
-.mascot { border-width: 3rpx; box-shadow: 0 8rpx 20rpx rgba(93, 64, 55, 0.2); }
-.mascot--main { width: 116rpx; height: 116rpx; }
-.mascot--side { width: 82rpx; height: 82rpx; }
 /* 词库胶囊：间距与内边距加大，弱化挤出投影 */
 .diff-pills { margin-top: 22rpx; gap: 8rpx; }
 .diff-pill {
@@ -1594,3 +1554,78 @@
 .plush-ico--lg { width: 60rpx; height: 60rpx; }
 .plush-ico--btn { width: 42rpx; height: 42rpx; }
 .plush-stitch { outline: none; }
+
+/* ============================================================
+   v117 主图去吉祥物 + HUD 对齐
+   ============================================================ */
+/* HUD：三行定高对齐（图标行/标签行/徽章行），五项同一基线 */
+.hud-strip {
+  align-items: stretch;
+  padding: 16rpx 10rpx 14rpx;
+}
+.hud-item {
+  justify-content: flex-start;
+  gap: 6rpx;
+  padding: 2rpx 0;
+}
+.hud-ico-wrap {
+  width: 52rpx;
+  height: 52rpx;
+  flex: 0 0 52rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hud-item .plush-ico { width: 48rpx; height: 48rpx; display: block; }
+.hud-ico {
+  font-size: 36rpx;
+  line-height: 52rpx;
+  height: 52rpx;
+  text-align: center;
+}
+.hud-label {
+  height: 28rpx;
+  line-height: 28rpx;
+  text-align: center;
+  letter-spacing: 1rpx;
+  padding-left: 1rpx;   /* 抵消字距尾巴，视觉居中 */
+}
+.hud-badge {
+  height: 34rpx;
+  min-width: 56rpx;
+  padding: 0 14rpx;
+  box-sizing: border-box;
+}
+.hud-badge-txt { line-height: 34rpx; }
+.hud-badge--ghost { visibility: hidden; }   /* 音效/无待复习时占位，三行齐平 */
+
+/* 主图：去吉祥物后收高贴近原图比例（1100×538≈2.04:1），
+   减少 aspectFill 两侧裁切；圆角加大、柔影、底部渐隐 */
+.hero-banner {
+  flex: 1.25 1 0;
+  min-height: 300rpx;
+  max-height: 460rpx;
+  border-radius: 44rpx;
+  border-width: 3rpx;
+  box-shadow: 0 18rpx 40rpx rgba(90, 150, 220, 0.2),
+              0 4rpx 12rpx rgba(90, 150, 220, 0.12);
+}
+.hero-shine {
+  background: linear-gradient(180deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0) 26%,
+    rgba(255, 255, 255, 0) 78%,
+    rgba(70, 110, 60, 0.14) 100%);
+  z-index: 1;
+}
+.hero-vs {
+  top: 45%;
+  right: 29%;
+  z-index: 2;
+}
+.hero-vs-text {
+  font-size: 68rpx;
+  -webkit-text-stroke: 4rpx #FFFFFF;
+  text-shadow: 0 4rpx 0 rgba(205, 96, 0, 0.45),
+               0 8rpx 18rpx rgba(120, 60, 0, 0.32);
+}

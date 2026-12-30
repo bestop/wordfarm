@@ -134,28 +134,29 @@
     <!-- 2. 数据条：最高分 / 游戏次数 / 音效 / 亲子积分（参考图卡其胶囊） -->
     <view class="hud-strip">
       <view class="hud-item">
-        <image wx:if="{{plushIcons.trophy}}" class="plush-ico" src="{{plushIcons.trophy}}" mode="aspectFit" /><text wx:else class="hud-ico">🏆</text>
+        <view class="hud-ico-wrap"><image wx:if="{{plushIcons.trophy}}" class="plush-ico" src="{{plushIcons.trophy}}" mode="aspectFit" /><text wx:else class="hud-ico">🏆</text></view>
         <text class="hud-label">最高分</text>
         <view class="hud-badge"><text class="hud-badge-txt">{{highestScore}}</text></view>
       </view>
       <view class="hud-item">
-        <image wx:if="{{plushIcons.gamepad}}" class="plush-ico" src="{{plushIcons.gamepad}}" mode="aspectFit" /><text wx:else class="hud-ico">🎮</text>
+        <view class="hud-ico-wrap"><image wx:if="{{plushIcons.gamepad}}" class="plush-ico" src="{{plushIcons.gamepad}}" mode="aspectFit" /><text wx:else class="hud-ico">🎮</text></view>
         <text class="hud-label">游戏次数</text>
         <view class="hud-badge"><text class="hud-badge-txt">{{totalGames}}</text></view>
       </view>
       <view class="hud-item hud-tap" bindtap="onToggleSound" hover-class="hud-tap-hover">
-        <image wx:if="{{soundEnabled && plushIcons.sound}}" class="plush-ico" src="{{plushIcons.sound}}" mode="aspectFit" /><image wx:elif="{{!soundEnabled && plushIcons.mute}}" class="plush-ico" src="{{plushIcons.mute}}" mode="aspectFit" /><text wx:else class="hud-ico">{{soundEnabled ? '🔊' : '🔇'}}</text>
+        <view class="hud-ico-wrap"><image wx:if="{{soundEnabled && plushIcons.sound}}" class="plush-ico" src="{{plushIcons.sound}}" mode="aspectFit" /><image wx:elif="{{!soundEnabled && plushIcons.mute}}" class="plush-ico" src="{{plushIcons.mute}}" mode="aspectFit" /><text wx:else class="hud-ico">{{soundEnabled ? '🔊' : '🔇'}}</text></view>
         <text class="hud-label">音效</text>
+        <view class="hud-badge hud-badge--ghost"><text class="hud-badge-txt">0</text></view>
       </view>
       <view class="hud-item hud-tap" bindtap="onOpenRewards" hover-class="hud-tap-hover">
-        <image wx:if="{{plushIcons.person}}" class="plush-ico" src="{{plushIcons.person}}" mode="aspectFit" /><text wx:else class="hud-ico">👤</text>
+        <view class="hud-ico-wrap"><image wx:if="{{plushIcons.person}}" class="plush-ico" src="{{plushIcons.person}}" mode="aspectFit" /><text wx:else class="hud-ico">👤</text></view>
         <text class="hud-label">亲子积分</text>
         <view class="hud-badge"><text class="hud-badge-txt">{{rewardPoints}}</text></view>
       </view>
       <view class="hud-item hud-tap" bindtap="onOpenReport" hover-class="hud-tap-hover">
-        <image wx:if="{{plushIcons.chart}}" class="plush-ico" src="{{plushIcons.chart}}" mode="aspectFit" /><text wx:else class="hud-ico">📊</text>
+        <view class="hud-ico-wrap"><image wx:if="{{plushIcons.chart}}" class="plush-ico" src="{{plushIcons.chart}}" mode="aspectFit" /><text wx:else class="hud-ico">📊</text></view>
         <text class="hud-label">学习报告</text>
-        <view wx:if="{{dueReview > 0}}" class="hud-badge"><text class="hud-badge-txt">{{dueReview}}</text></view>
+        <view wx:if="{{dueReview > 0}}" class="hud-badge"><text class="hud-badge-txt">{{dueReview}}</text></view><view wx:else class="hud-badge hud-badge--ghost"><text class="hud-badge-txt">0</text></view>
       </view>
     </view>
 
@@ -164,12 +165,6 @@
       <image class="hero-img" src="/images/banner-hero.jpg" mode="aspectFill" />
       <view class="hero-shine"></view>
       <view class="hero-vs"><text class="hero-vs-text">VS</text></view>
-      <!-- v114 毛绒吉祥物三人组（射手+向日葵+坚果，头像生成失败则不显示） -->
-      <view wx:if="{{mascots.sunflower}}" class="hero-mascots">
-        <image wx:if="{{mascots.shooter}}" class="mascot mascot--side mascot--l" src="{{mascots.shooter}}" mode="aspectFill" />
-        <image class="mascot mascot--main" src="{{mascots.sunflower}}" mode="aspectFill" />
-        <image wx:if="{{mascots.wall}}" class="mascot mascot--side mascot--r" src="{{mascots.wall}}" mode="aspectFill" />
-      </view>
     </view>
 
     <!-- 4. 词库选择：单排六枚糖果果冻胶囊（六色挂钩 diff-pill--key，选中白圈+小芽）

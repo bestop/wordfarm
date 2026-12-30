@@ -34,7 +34,6 @@ const wordStats = require('../../utils/wordStats.js'); // 错词复现/学习报
 const customWordPack = require('../../utils/customWordPack.js');
 // v114 毛绒首页：毛绒图标 dataURL + 吉祥物头像（生成失败回退 emoji/原图）
 const { buildIconDataURLs } = require('../../utils/plushIcons.js');
-const { buildPlantAvatars } = require('../../utils/avatarPainter.js');
 const { SH_GRADE_INFO, SHANGHAI_WORD_BANKS } = require('../../data/shanghaiWords.js');  // v82: 沪教版词库元信息
 const { PEP_GRADE_INFO, PEP_WORD_BANKS } = require('../../data/pepWords.js');          // v84: 人教版PEP词库元信息
 const { WY_GRADE_INFO, WY_WORD_BANKS } = require('../../data/wyWords.js');             // v86: 外研版词库元信息
@@ -70,7 +69,6 @@ Page({
     dueReview: 0,             // 到期复习词数（学习报告入口角标，wxml 由首页同事接入）
     knowMoreVisible: false,   // v33: 「立即了解」玩法弹窗显隐
     plushIcons: {},           // v114: 毛绒图标 {name: dataURL}（空则回退 emoji）
-    mascots: {},              // v114: 吉祥物头像 {sunflower/shooter/wall: dataURL}
 
     // 自定义导航栏（v71：仅居中木牌匾，无左右按钮）
     statusBarHeight: 20,
@@ -179,8 +177,7 @@ Page({
       this.setData({
         plushIcons: buildIconDataURLs(
           ['trophy', 'gamepad', 'sound', 'mute', 'person', 'book', 'sprout',
-           'check', 'bolt', 'flame', 'shield', 'sun', 'gift', 'joystick'], 96),
-        mascots: buildPlantAvatars(['sunflower', 'shooter', 'wall'])
+           'check', 'bolt', 'flame', 'shield', 'sun', 'gift', 'joystick', 'chart'], 96)
       });
     } catch (e) { /* 图标生成失败不影响首页 */ }
   },
@@ -221,8 +218,7 @@ Page({
       this.setData({
         plushIcons: buildIconDataURLs(
           ['trophy', 'gamepad', 'sound', 'mute', 'person', 'book', 'sprout',
-           'check', 'bolt', 'flame', 'shield', 'sun', 'gift', 'joystick'], 96),
-        mascots: buildPlantAvatars(['sunflower', 'shooter', 'wall'])
+           'check', 'bolt', 'flame', 'shield', 'sun', 'gift', 'joystick', 'chart'], 96)
       });
     } catch (e) { /* 图标生成失败不影响首页 */ }
   },

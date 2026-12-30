@@ -157,16 +157,12 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
       <div className="relative z-10 w-full flex flex-col items-center">
         {/* 顶部品牌区 */}
         <header className="wf-rise text-center mb-10 select-none">
-          {/* 毛绒吉祥物三人组：射手 + 向日葵（C 位）+ 坚果 */}
-          <div className="relative mx-auto w-fit flex items-end justify-center mb-5" aria-hidden>
-            <div className="animate-[wfFloatSlow_7s_ease-in-out_infinite] -mr-3 mb-1 rotate-[-6deg]">
-              <PlantAvatar type="shooter" size={58} className="rounded-full ring-2 ring-white/90 shadow-[0_8px_20px_rgba(93,64,55,0.16)]" />
-            </div>
-            <div className="animate-[wfFloat_6s_ease-in-out_infinite] z-10">
-              <PlantAvatar type="sunflower" size={88} className="rounded-full ring-[3px] ring-white/95 shadow-[0_14px_32px_rgba(93,64,55,0.2)]" />
-            </div>
-            <div className="animate-[wfFloatSlow_8s_ease-in-out_infinite] -ml-3 mb-1 rotate-[6deg]">
-              <PlantAvatar type="wall" size={58} className="rounded-full ring-2 ring-white/90 shadow-[0_8px_20px_rgba(93,64,55,0.16)]" />
+          {/* 单个主图标：向日葵毛绒头像置于渐变圆角徽章底座（与扁平徽章图标同风格） */}
+          <div className="relative mx-auto w-fit mb-6" aria-hidden>
+            {/* 柔和光晕 */}
+            <div className="absolute inset-0 -m-5 rounded-full bg-[radial-gradient(circle,rgba(255,224,130,0.55)_0%,rgba(255,224,130,0)_70%)]" />
+            <div className="relative animate-[wfFloat_6s_ease-in-out_infinite] rounded-[38px] bg-[linear-gradient(145deg,#FFF7D6_0%,#FFE9A8_45%,#DDF0C2_100%)] p-2.5 shadow-[0_18px_40px_rgba(190,140,40,0.28),inset_0_2px_0_rgba(255,255,255,0.95),inset_0_-6px_14px_rgba(190,140,40,0.14)] ring-1 ring-white/90">
+              <PlantAvatar type="sunflower" size={112} className="rounded-[30px] ring-2 ring-white/80" />
             </div>
           </div>
           <div className="inline-block rounded-full bg-[#FFF9EC]/85 px-10 py-2.5 shadow-[0_10px_28px_rgba(93,64,55,0.12),inset_0_2px_0_rgba(255,255,255,0.95)] ring-1 ring-white/90">
