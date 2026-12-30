@@ -1469,3 +1469,128 @@
   outline: 3rpx dashed rgba(255, 255, 255, 0.6);
   outline-offset: -9rpx;
 }
+
+/* ============================================================
+   v116 首页去拥挤·优雅化（图标换扁平渐变徽章，见 plushIcons.js）
+   标题下移 / 区块间距加大 / HUD 五项竖排舒展 / 弱化缝线与重投影
+   ============================================================ */
+/* 背景装饰降噪 */
+.page-candy, .page-flora { opacity: 0.45; }
+/* 标题下移：牌匾在导航内下沉，主体顶部留白加大 */
+.nav-title {
+  transform: translateY(14rpx);
+  padding: 12rpx 56rpx;
+  border-width: 3rpx;
+  box-shadow: 0 10rpx 24rpx rgba(216, 79, 134, 0.28),
+              inset 0 5rpx 10rpx rgba(255, 255, 255, 0.8);
+}
+.nav-title-text { font-size: 48rpx; letter-spacing: 8rpx; }
+.candy-bead { width: 16rpx; height: 16rpx; margin-top: -8rpx; }
+.main-view {
+  padding: 40rpx 30rpx 16rpx;
+  gap: 26rpx;
+}
+.brand-sub { font-size: 25rpx; letter-spacing: 5rpx; font-weight: 800; }
+/* HUD：五项等宽竖排（图标/标签/数值），不再横挤 */
+.hud-strip {
+  align-items: stretch;
+  padding: 18rpx 12rpx 14rpx;
+  border-radius: 36rpx;
+  border-width: 2rpx;
+  box-shadow: 0 10rpx 26rpx rgba(200, 150, 60, 0.16),
+              inset 0 4rpx 10rpx rgba(255, 255, 255, 0.9);
+}
+.hud-item {
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7rpx;
+}
+.hud-label { font-size: 20rpx; letter-spacing: 1rpx; }
+.hud-badge {
+  min-width: 44rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  border: none;
+  box-shadow: none;
+  background: rgba(255, 165, 61, 0.18);
+}
+.hud-badge-txt { color: #D97A16; text-shadow: none; font-size: 19rpx; }
+/* 横幅：略收高给间距让路，描边柔影 */
+.hero-banner {
+  flex: 1.45 1 0;
+  min-height: 280rpx;
+  max-height: 580rpx;
+  border-width: 3rpx;
+  border-radius: 40rpx;
+  box-shadow: 0 16rpx 36rpx rgba(90, 150, 220, 0.22);
+}
+.hero-vs-text { font-size: 76rpx; }
+.hero-mascots { bottom: 12rpx; }
+.mascot { border-width: 3rpx; box-shadow: 0 8rpx 20rpx rgba(93, 64, 55, 0.2); }
+.mascot--main { width: 116rpx; height: 116rpx; }
+.mascot--side { width: 82rpx; height: 82rpx; }
+/* 词库胶囊：间距与内边距加大，弱化挤出投影 */
+.diff-pills { margin-top: 22rpx; gap: 8rpx; }
+.diff-pill {
+  padding: 15rpx 18rpx;
+  border-width: 2rpx;
+  outline: none;
+  box-shadow: 0 8rpx 18rpx rgba(160, 100, 60, 0.18),
+              inset 0 4rpx 8rpx rgba(255, 255, 255, 0.65);
+}
+.diff-pill-txt { font-size: 22rpx; }
+.diff-pill.active {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 4rpx rgba(255, 255, 255, 0.95),
+              0 10rpx 22rpx rgba(160, 100, 60, 0.24),
+              inset 0 4rpx 8rpx rgba(255, 255, 255, 0.7);
+}
+.pack-bar {
+  padding: 14rpx 22rpx;
+  border-width: 2rpx;
+  box-shadow: 0 8rpx 20rpx rgba(58, 165, 232, 0.14);
+}
+/* 大冒险卡：内边距与内部间距加大，柔影 */
+.adventure-card {
+  gap: 14rpx;
+  padding: 22rpx 24rpx 20rpx;
+  border-width: 3rpx;
+  border-radius: 40rpx;
+  box-shadow: 0 16rpx 38rpx rgba(180, 120, 200, 0.2),
+              inset 0 6rpx 14rpx rgba(255, 255, 255, 0.85);
+}
+.ac-body { gap: 20rpx; }
+.ac-illu {
+  width: 168rpx; height: 150rpx;
+  border-width: 3rpx; border-radius: 28rpx;
+  box-shadow: 0 10rpx 22rpx rgba(216, 79, 134, 0.14);
+}
+.ac-main { gap: 10rpx; }
+.ac-chips { gap: 10rpx; }
+.bchip {
+  padding: 10rpx 14rpx;
+  border-width: 2rpx;
+  box-shadow: 0 6rpx 14rpx rgba(150, 110, 60, 0.1);
+}
+.start-btn {
+  height: 80rpx;
+  border-width: 3rpx;
+  outline: none;
+  box-shadow: 0 12rpx 26rpx rgba(232, 137, 27, 0.32),
+              inset 0 6rpx 12rpx rgba(255, 255, 255, 0.7);
+}
+.reward-fab { right: 0; bottom: 0; }
+.fab-ico {
+  width: 84rpx; height: 84rpx;
+  border-width: 3rpx;
+  box-shadow: 0 10rpx 22rpx rgba(216, 120, 20, 0.26),
+              inset 0 4rpx 8rpx rgba(255, 255, 255, 0.6);
+}
+/* 图标尺寸微调（徽章自带底，略放大更清晰） */
+.plush-ico { width: 46rpx; height: 46rpx; }
+.plush-ico--sm { width: 36rpx; height: 36rpx; }
+.plush-ico--lg { width: 60rpx; height: 60rpx; }
+.plush-ico--btn { width: 42rpx; height: 42rpx; }
+.plush-stitch { outline: none; }

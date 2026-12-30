@@ -35,16 +35,6 @@ const DIFF_ICONS: Record<CoreDifficultyKey, PlushIconName> = {
   custom: 'box',
 }
 
-// v89: 难度卡图标果冻底衬色（与选中卡绿色区分，未选中也能快速识别）
-const DIFF_ICON_BG: Record<CoreDifficultyKey, string> = {
-  primary: '#C8ECB0',
-  junior: '#B5E4A5',
-  senior: '#CFE8BF',
-  ket: '#FDF09E',
-  pet: '#FCE1B8',
-  custom: '#FBE3E9',
-}
-
 // v89: 入场阶梯延迟（区块依次上浮弹入）
 const RISE = (i: number) => ({ animationDelay: `${i * 90}ms` })
 
@@ -158,7 +148,7 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
     }`
 
   return (
-    <div className="wf-menu-bg relative min-h-screen w-full flex flex-col items-center px-4 py-8 overflow-hidden">
+    <div className="wf-menu-bg relative min-h-screen w-full flex flex-col items-center px-4 pt-16 sm:pt-20 pb-14 overflow-hidden">
       {/* 装饰光斑（漂浮氛围，不参与交互） */}
       <div aria-hidden className="wf-blob w-[420px] h-[420px] -top-32 -left-24 bg-[#FFE082]/45 animate-[wfFloat_11s_ease-in-out_infinite]" />
       <div aria-hidden className="wf-blob w-[380px] h-[380px] top-24 -right-28 bg-[#F6B8C6]/40 animate-[wfFloatSlow_13s_ease-in-out_infinite]" />
@@ -166,29 +156,29 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
 
       <div className="relative z-10 w-full flex flex-col items-center">
         {/* 顶部品牌区 */}
-        <header className="wf-rise text-center mb-6 select-none">
+        <header className="wf-rise text-center mb-10 select-none">
           {/* 毛绒吉祥物三人组：射手 + 向日葵（C 位）+ 坚果 */}
-          <div className="relative mx-auto w-fit flex items-end justify-center mb-2" aria-hidden>
+          <div className="relative mx-auto w-fit flex items-end justify-center mb-5" aria-hidden>
             <div className="animate-[wfFloatSlow_7s_ease-in-out_infinite] -mr-3 mb-1 rotate-[-6deg]">
-              <PlantAvatar type="shooter" size={64} className="rounded-full ring-2 ring-white/90 shadow-[0_8px_20px_rgba(93,64,55,0.16)]" />
+              <PlantAvatar type="shooter" size={58} className="rounded-full ring-2 ring-white/90 shadow-[0_8px_20px_rgba(93,64,55,0.16)]" />
             </div>
             <div className="animate-[wfFloat_6s_ease-in-out_infinite] z-10">
-              <PlantAvatar type="sunflower" size={96} className="rounded-full ring-[3px] ring-white/95 shadow-[0_14px_32px_rgba(93,64,55,0.2)]" />
+              <PlantAvatar type="sunflower" size={88} className="rounded-full ring-[3px] ring-white/95 shadow-[0_14px_32px_rgba(93,64,55,0.2)]" />
             </div>
             <div className="animate-[wfFloatSlow_8s_ease-in-out_infinite] -ml-3 mb-1 rotate-[6deg]">
-              <PlantAvatar type="wall" size={64} className="rounded-full ring-2 ring-white/90 shadow-[0_8px_20px_rgba(93,64,55,0.16)]" />
+              <PlantAvatar type="wall" size={58} className="rounded-full ring-2 ring-white/90 shadow-[0_8px_20px_rgba(93,64,55,0.16)]" />
             </div>
           </div>
-          <div className="wf-stitch inline-block rounded-full bg-[#FFF9EC]/85 px-8 py-2 shadow-[0_8px_24px_rgba(93,64,55,0.12),inset_0_2px_0_rgba(255,255,255,0.95)] ring-1 ring-white/90">
+          <div className="inline-block rounded-full bg-[#FFF9EC]/85 px-10 py-2.5 shadow-[0_10px_28px_rgba(93,64,55,0.12),inset_0_2px_0_rgba(255,255,255,0.95)] ring-1 ring-white/90">
             <h1 className="wf-plaque-title text-4xl sm:text-5xl font-black tracking-[0.1em]">单词农场</h1>
           </div>
-          <p className="mt-3 text-[#8D6E63] text-sm sm:text-base">
+          <p className="mt-4 text-[#8D6E63] text-sm sm:text-base tracking-wide">
             毛绒塔防 × 背单词 · 答题积攒阳光，种植物守住农场篱笆门！
           </p>
         </header>
 
         {/* 数据概览 */}
-        <div className="wf-rise flex flex-wrap items-center justify-center gap-2 mb-6" style={RISE(1)}>
+        <div className="wf-rise flex flex-wrap items-center justify-center gap-2.5 mb-11" style={RISE(1)}>
           <span className="wf-glass-chip wf-focus inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[#5D4037] text-sm font-semibold">
             <PlushIcon name="trophy" size={22} /> 最高分 {userData.highestScore.toLocaleString()}
           </span>
@@ -214,8 +204,8 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
         </div>
 
         {/* ① 难度选择：点卡片仅选中 */}
-        <h2 className="wf-rise text-[#5D4037] font-bold mb-3 tracking-wide" style={RISE(2)}>① 选择难度</h2>
-        <div className="wf-rise grid grid-cols-2 sm:grid-cols-3 gap-3 w-full max-w-2xl" style={RISE(3)}>
+        <h2 className="wf-rise text-[#5D4037] font-bold mb-4 tracking-wide" style={RISE(2)}>① 选择难度</h2>
+        <div className="wf-rise grid grid-cols-2 sm:grid-cols-3 gap-4 w-full max-w-2xl" style={RISE(3)}>
           {difficulties.map((key) => {
             const cfg = DIFFICULTY_CONFIG[key]
             const locked = key === 'custom' && !packInfo
@@ -225,7 +215,7 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
                 key={key}
                 onClick={() => handleSelect(key)}
                 aria-pressed={isSelected}
-                className={`wf-focus wf-stitch group relative rounded-3xl p-4 text-left hover:-translate-y-1 transition-all duration-200 ${
+                className={`wf-focus group relative rounded-3xl p-5 text-left hover:-translate-y-1 transition-all duration-200 ${
                   isSelected
                     ? 'border-2 border-[#3F8F35] bg-gradient-to-br from-[#8FD27A]/95 to-[#57AA4A]/95 -translate-y-1 ring-2 ring-[#8FD27A]/60 ring-offset-1 ring-offset-transparent shadow-[0_14px_30px_rgba(79,155,63,0.3)]'
                     : locked
@@ -242,17 +232,9 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
                     <PlushIcon name="check" size={28} />
                   </span>
                 )}
-                <div className="flex items-center gap-2.5 mb-1.5">
-                  <span
-                    aria-hidden
-                    className="wf-icon-jelly w-12 h-12 shrink-0"
-                    style={{
-                      background: isSelected
-                        ? 'linear-gradient(160deg, rgba(255,255,255,0.5), rgba(255,255,255,0.2))'
-                        : `linear-gradient(160deg, ${DIFF_ICON_BG[key]}F2, ${DIFF_ICON_BG[key]}C9)`,
-                    }}
-                  >
-                    <PlushIcon name={DIFF_ICONS[key]} size={38} />
+                <div className="flex items-center gap-3 mb-2">
+                  <span aria-hidden className="wf-icon-jelly w-11 h-11 shrink-0">
+                    <PlushIcon name={DIFF_ICONS[key]} size={42} />
                   </span>
                   <span className={`font-bold ${isSelected ? 'text-white' : 'text-[#5D4037]'}`}>
                     {cfg.name}
@@ -275,12 +257,12 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
         </div>
 
         {/* ② 教材词库：三级筛选 版本→年级→上下册（v88 同步小程序端「更多词库」34 档独立词池） */}
-        <div className="wf-rise w-full max-w-2xl mt-6" style={RISE(4)}>
-          <h2 className="text-[#5D4037] font-bold mb-3 tracking-wide">
+        <div className="wf-rise w-full max-w-2xl mt-11" style={RISE(4)}>
+          <h2 className="text-[#5D4037] font-bold mb-4 tracking-wide">
             ② 教材词库
             <span className="ml-2 text-xs font-medium text-[#8D6E63]">选教材词库替换题库，按年级难度开局</span>
           </h2>
-          <div className="wf-glass wf-stitch rounded-3xl p-4 space-y-3">
+          <div className="wf-glass rounded-3xl p-5 space-y-3.5">
             <div className="flex flex-wrap gap-2" role="group" aria-label="选择版本">
               {TEXTBOOK_EDITIONS.map((ed) => (
                 <button
@@ -368,11 +350,11 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
         </div>
 
         {/* ③ 开始游戏：显式大按钮（对齐小程序底部绿色渐变 start-main） */}
-        <div className="wf-rise w-full max-w-2xl mt-5 flex flex-col items-center gap-1.5" style={RISE(5)}>
+        <div className="wf-rise w-full max-w-2xl mt-9 flex flex-col items-center gap-2" style={RISE(5)}>
           <button
             onClick={handleStartClick}
             disabled={starting}
-            className="wf-shine wf-focus wf-stitch wf-stitch-light relative w-full py-4 rounded-full text-white text-lg font-black tracking-[0.25em] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:scale-[0.99] disabled:opacity-70 disabled:pointer-events-none"
+            className="wf-shine wf-focus relative w-full py-[18px] rounded-full text-white text-lg font-black tracking-[0.25em] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:scale-[0.99] disabled:opacity-70 disabled:pointer-events-none"
             style={{
               background: 'linear-gradient(180deg, #9BDF7F 0%, #6FCF5E 50%, #4EA944 100%)',
               boxShadow:
@@ -429,7 +411,7 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
         />
 
         {/* 次级入口：如何玩 + 亲子奖励中心 */}
-        <div className="wf-rise mt-7 flex flex-wrap items-center justify-center gap-3" style={RISE(6)}>
+        <div className="wf-rise mt-10 flex flex-wrap items-center justify-center gap-3.5" style={RISE(6)}>
           <button
             onClick={() => setShowHelp(true)}
             aria-haspopup="dialog"

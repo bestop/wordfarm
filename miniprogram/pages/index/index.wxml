@@ -117,7 +117,7 @@
     style="padding-top: {{statusBarHeight}}px; height: calc({{statusBarHeight}}px + {{navBarHeight}}px);"
   >
     <view class="nav-bar-inner" style="height: {{navBarHeight}}px; padding: 0 20rpx;">
-      <view class="nav-title plush-stitch">
+      <view class="nav-title">
         <view class="candy-bead candy-bead--l"></view>
         <text class="nav-title-text">单词农场</text>
         <view class="candy-bead candy-bead--r"></view>
@@ -201,9 +201,7 @@
     </view>
 
     <!-- 5. 大冒险卡（v73：粉→蓝果冻渐变卡 + 左插画 + 右双色标题/2×2徽章 + 底部果冻按钮） -->
-    <view class="adventure-card plush-stitch">
-      <text class="card-star card-star--1">⭐</text>
-      <text class="card-star card-star--2">✨</text>
+    <view class="adventure-card">
       <view class="ac-body">
         <view class="ac-illu">
           <image class="ac-img" src="/images/card-plants.jpg" mode="aspectFill" />
