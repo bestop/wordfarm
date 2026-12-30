@@ -978,7 +978,7 @@ class Renderer {
         ctx.globalAlpha = shA;
         ctx.fillStyle = this.T.COLORS.SHADOW;
         ctx.beginPath();
-        ctx.ellipse(pos.x, pos.y + r * 1.06, r * 0.72, r * 0.20, 0, 0, Math.PI * 2);
+        ctx.ellipse(pos.x, pos.y + r * 1.10, r * 0.68, r * 0.19, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -1013,23 +1013,23 @@ class Renderer {
       const dT = Math.min(1, zombie.stateTimer / ZOMBIE.DYING_DURATION_MS);
       ctx.globalAlpha = Math.max(0, 1 - dT);
       const fallDir = (zombie.id % 2 === 0) ? 1 : -1;      // 按实体固定倒向，避免逐帧抖动
-      ctx.translate(0, r * 1.05);
+      ctx.translate(0, r * 1.10);
       ctx.rotate(fallDir * ZOMBIE.DIE_FALL_RAD * dT * dT); // easeIn：先愣住后加速倒
-      ctx.translate(0, -r * 1.05);
+      ctx.translate(0, -r * 1.10);
       const dyScale = 1 - 0.12 * dT;
       ctx.scale(dyScale, dyScale);
     } else {
       // v64 出场弹入（脚底锚点缩放）
       if (spawnScale !== 1) {
-        ctx.translate(0, r * 1.05);
+        ctx.translate(0, r * 1.10);
         ctx.scale(spawnScale, spawnScale);
-        ctx.translate(0, -r * 1.05);
+        ctx.translate(0, -r * 1.10);
       }
       // v64 行走倾斜 / 啃食前扑（仅存活状态）
       if (zombie.state === 'walking' || isEating) {
-        ctx.translate(0, r * 1.05);
+        ctx.translate(0, r * 1.10);
         ctx.rotate(isEating ? Math.sin(zombie.wobble) * 0.03 : walkTilt);
-        ctx.translate(0, -r * 1.05);
+        ctx.translate(0, -r * 1.10);
         if (eatLunge > 0) ctx.translate(0, eatLunge);
       }
     }
@@ -1038,7 +1038,7 @@ class Renderer {
     const pose = zombie.state === 'dying' ? 0 : (Math.floor(zombie.wobble / 2.2) % 2 === 0 ? 0 : 1);
     const cached = this._getZombieSprite(zombie.type, pose);
     if (cached) {
-      const drawSize = r * 3.4;   // 角色占画布高 ~62%，脚底落在 +1.05r 与阴影对齐
+      const drawSize = r * 3.55;  // v118 略放大与缩小后植物和谐（僵尸略高于植物），脚底 +1.10r 对齐阴影
       ctx.drawImage(cached, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
     } else {
       // 兜底：实心圆
@@ -1214,9 +1214,9 @@ class Renderer {
     // 血条（强壮僵尸多血 / 受伤显示）
     // v64: 圆角胶囊 + 白描边 + 绿→琥珀→红分档（与植物血条同语言）
     if (zombie.maxHealth > 1 && zombie.state !== 'dying' && zombie.health < zombie.maxHealth) {
-      const barW = r * 1.4;
+      const barW = r * 1.3;
       const barH = Math.max(4, r * 0.16);
-      const barY = -r * 1.4;
+      const barY = -r * 1.32;
       const pct = Math.max(0, Math.min(1, zombie.health / zombie.maxHealth));
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.beginPath();
@@ -1249,7 +1249,7 @@ class Renderer {
       ctx.strokeStyle = 'rgba(79,195,247,0.7)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 1.05, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 1.10, 0, Math.PI * 2);
       ctx.stroke();
       // v64 环绕雪花 ×3（椭圆轨道 = 空间纵深；低端机 shouldSkipDetails 时省略）
       if (!fpsMonitor.shouldSkipDetails() && r > 18) {
@@ -1334,7 +1334,7 @@ class Renderer {
     //   update splice, 死亡当帧会残留一帧正常体态（樱桃爆炸时尤其穿帮）
     if (!def || plant.state === 'dead') return;
     const cs = pathManager.getCellSize();
-    const size = Math.min(cs.w, cs.h) * 0.78;
+    const size = Math.min(cs.w, cs.h) * 0.64;   // v118 植物缩小约18%，格子留呼吸感不遮相邻车道
     const r = size * 0.42;            // 头部基准半径
     const wobbleX = Math.sin(plant.wobble) * 2;
 
@@ -1393,7 +1393,7 @@ class Renderer {
     //   下方 mp 血条跳过）；模块缺失/生成失败降级旧矢量画法
     const plushSpr = this._getPlantSprite(plant, def);
     if (plushSpr) {
-      const R = r * 1.32;              // web 画家头部半径基准（头 ≈0.94R，整株约占格宽 82%）
+      const R = r * 1.32;              // web 画家头部半径基准（整株约占格宽 67%，v118 缩小后）
       const drawSize = R * 3.6;
       ctx.drawImage(plushSpr, -drawSize / 2, -drawSize * 0.56, drawSize, drawSize);
       ctx.restore();
