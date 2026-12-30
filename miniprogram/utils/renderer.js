@@ -551,18 +551,18 @@ class Renderer {
   _drawHedge(ctx, baseY) {
     const W = this.width;
     const rand = this._seededRand(777);
-    for (let x = -10; x < W + 20; x += 34) {
-      const r = 20 + rand() * 12;
+    for (let x = -16; x < W + 24; x += 46) {
+      const r = 26 + rand() * 10;
       const cy = baseY - r * 0.35 + rand() * 6;
       const g = ctx.createRadialGradient(x - r * 0.3, cy - r * 0.4, 2, x, cy, r * 1.25);
-      g.addColorStop(0, '#9BD67E');
-      g.addColorStop(0.6, '#6FB457');
-      g.addColorStop(1, '#4E8F3E');
+      g.addColorStop(0, '#A8DC8E');
+      g.addColorStop(0.65, '#7FC465');
+      g.addColorStop(1, '#5FA34E');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(x, cy, r, 0, Math.PI * 2);
       ctx.fill();
-      if (rand() > 0.55) {
+      if (rand() > 0.72) {
         ctx.fillStyle = rand() > 0.5 ? '#F48FB1' : '#FFF59D';
         ctx.beginPath();
         ctx.arc(x + (rand() - 0.5) * r, cy - rand() * r * 0.5, 2.4, 0, Math.PI * 2);
@@ -596,18 +596,18 @@ class Renderer {
     ctx.fillStyle = 'rgba(80,120,60,0.18)';
     ctx.fillRect(0, y0 + ph, W, 5);
     // 横梁（门洞处断开）
-    ctx.fillStyle = '#A9C79B';
+    ctx.fillStyle = 'rgba(169,199,155,0.85)';
     for (const seg of [[0, g.x - 4], [g.x + g.w + 4, W]]) {
       for (const ry of [y0 + ph * 0.3, y0 + ph * 0.7]) {
         ctx.beginPath();
-        safeRoundRect(ctx, seg[0], ry, seg[1] - seg[0], 5.5, 2.75);
+        safeRoundRect(ctx, seg[0], ry, seg[1] - seg[0], 4.5, 2.25);
         ctx.fill();
       }
     }
     // 圆头桩
-    for (let x = 6; x < W - 8; x += 21) {
-      if (x + 11 > g.x - 6 && x < g.x + g.w + 6) continue;
-      const pw = 11;
+    for (let x = 6; x < W - 8; x += 27) {
+      if (x + 14 > g.x - 6 && x < g.x + g.w + 6) continue;
+      const pw = 14;
       const grad = ctx.createLinearGradient(x, 0, x + pw, 0);
       grad.addColorStop(0, '#FFF9EC');
       grad.addColorStop(0.65, '#FBEED3');
@@ -620,18 +620,9 @@ class Renderer {
       ctx.lineTo(x + pw, y0 + ph);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = 'rgba(190,155,105,0.45)';
+      ctx.strokeStyle = 'rgba(190,155,105,0.3)';
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.save();
-      ctx.strokeStyle = 'rgba(190,155,105,0.5)';
-      ctx.setLineDash([3.5, 3.5]);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x + pw / 2, y0 + 8);
-      ctx.lineTo(x + pw / 2, y0 + ph - 4);
-      ctx.stroke();
-      ctx.restore();
     }
     // 门洞两侧立柱 + 红圆球柱头
     for (const px of [g.x - 13, g.x + g.w]) {
@@ -644,7 +635,7 @@ class Renderer {
       ctx.fill();
       ctx.strokeStyle = 'rgba(190,155,105,0.5)';
       ctx.stroke();
-      ctx.fillStyle = '#D95F4B';
+      ctx.fillStyle = '#F28BA8';
       ctx.beginPath();
       ctx.arc(px + 6.5, y0 - 9, 5.5, 0, Math.PI * 2);
       ctx.fill();
@@ -683,67 +674,59 @@ class Renderer {
     grad.addColorStop(0, '#FBF0D2');
     grad.addColorStop(1, '#EFD9AC');
     ctx.fillStyle = grad;
+    // 简洁圆拱顶门叶（v120 做减法：大圆角拱顶，线条圆润）
+    const arch = Math.min(w * 0.32, h * 0.55);
     ctx.beginPath();
-    safeRoundRect(ctx, x, y, w, h, 7);
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x, y + arch);
+    ctx.quadraticCurveTo(x, y, x + arch, y);
+    ctx.lineTo(x + w - arch, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + arch);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#B98F5F';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(185,143,95,0.65)';
+    ctx.lineWidth = 1.8;
     ctx.stroke();
-    // 竖板（交替奶油色 + 板缝）
-    const pn = 5;
-    const pw = w / pn;
-    for (let i = 0; i < pn; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(247,231,194,0.85)' : 'rgba(239,217,172,0.85)';
-      ctx.fillRect(x + i * pw + 1.5, y + 3, pw - 3, h - 6);
-    }
-    // Z 撑（鼠尾草绿横梁 + 斜撑 + 缝线）
-    ctx.strokeStyle = '#8FB573';
-    ctx.lineWidth = Math.max(5, w * 0.07);
+    // 两道淡竖缝（暗示木板，不抢眼）
+    ctx.strokeStyle = 'rgba(190,155,105,0.28)';
+    ctx.lineWidth = 1.4;
     ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x + w * 0.08, y + h * 0.18);
-    ctx.lineTo(x + w * 0.92, y + h * 0.18);
-    ctx.moveTo(x + w * 0.9, y + h * 0.2);
-    ctx.lineTo(x + w * 0.1, y + h * 0.8);
-    ctx.moveTo(x + w * 0.08, y + h * 0.82);
-    ctx.lineTo(x + w * 0.92, y + h * 0.82);
-    ctx.stroke();
-    ctx.save();
-    ctx.strokeStyle = 'rgba(90,125,70,0.55)';
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.moveTo(x + w * 0.1, y + h * 0.82);
-    ctx.lineTo(x + w * 0.9, y + h * 0.82);
-    ctx.stroke();
-    ctx.restore();
-    ctx.lineCap = 'butt';
-    // 合页（深绿 + 奶油铆钉）
-    for (const hy of [0.16, 0.68]) {
-      ctx.fillStyle = '#6E9457';
+    for (const u of [0.36, 0.64]) {
       ctx.beginPath();
-      safeRoundRect(ctx, x - 4, y + h * hy, w * 0.3, h * 0.14, 3);
+      ctx.moveTo(x + w * u, y + h * 0.16);
+      ctx.lineTo(x + w * u, y + h * 0.92);
+      ctx.stroke();
+    }
+    // 双细横梁（替代 Z 撑，更淡更细）
+    ctx.strokeStyle = 'rgba(143,181,115,0.8)';
+    ctx.lineWidth = Math.max(3.5, w * 0.045);
+    for (const v of [0.24, 0.8]) {
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.1, y + h * v);
+      ctx.lineTo(x + w * 0.9, y + h * v);
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    // 合页小圆点
+    ctx.fillStyle = '#8FB573';
+    for (const hy of [0.24, 0.8]) {
+      ctx.beginPath();
+      ctx.arc(x + w * 0.1, y + h * hy, 3, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#F3E4C0';
-      for (const rx of [0.04, 0.16]) {
-        ctx.beginPath();
-        ctx.arc(x + w * rx, y + h * (hy + 0.07), 2, 0, Math.PI * 2);
-        ctx.fill();
-      }
     }
     // 毛毡爱心补丁（粉心 + 白虚线缝边）
-    const heartX = x + w * 0.34;
-    const heartY = y + h * 0.36;
+    const heartX = x + w * 0.5;
+    const heartY = y + h * 0.42;
     ctx.fillStyle = '#F28BA8';
-    this._drawHeartShape(ctx, heartX, heartY, Math.min(11, h * 0.2));
+    this._drawHeartShape(ctx, heartX, heartY, Math.min(12, h * 0.22));
     ctx.fill();
     ctx.save();
     ctx.strokeStyle = 'rgba(255,255,255,0.9)';
     ctx.lineWidth = 1.3;
     ctx.setLineDash([3, 2.6]);
     ctx.lineCap = 'round';
-    this._drawHeartShape(ctx, heartX, heartY, Math.min(8.4, h * 0.155));
+    this._drawHeartShape(ctx, heartX, heartY, Math.min(9.2, h * 0.17));
     ctx.stroke();
     ctx.restore();
     // 金色圆环把手

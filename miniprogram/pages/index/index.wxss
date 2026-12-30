@@ -1629,3 +1629,21 @@
   text-shadow: 0 4rpx 0 rgba(205, 96, 0, 0.45),
                0 8rpx 18rpx rgba(120, 60, 0, 0.32);
 }
+
+/* ============================================================
+   v120 标题再下移 + 板块距离稍收近（不回拥挤）
+   ============================================================ */
+.nav-title { transform: translateY(34rpx); }
+.main-view {
+  padding: 58rpx 30rpx 14rpx;
+  gap: 19rpx;
+}
+.hud-strip { padding: 14rpx 10rpx 12rpx; }
+.hero-banner { min-height: 284rpx; }
+.diff-pills { margin-top: 14rpx; }
+.pack-bar { padding: 12rpx 22rpx; }
+.adventure-card {
+  gap: 11rpx;
+  padding: 18rpx 24rpx 17rpx;
+}
+.ac-body { gap: 16rpx; }
