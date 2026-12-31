@@ -16,18 +16,18 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,             // 同屏僵尸上限
     questionTimeLimit: 20000,  // 单题限时(ms)
     difficultyWeights: { 1: 0.95, 2: 0.05, 3: 0 },  // 几乎纯小学词汇，少量初中启蒙（v50 重划）
-    levelTime: 48000,          // v41: 60→48s（词汇易 → 快节奏短局，一局 ≈ 9 分钟）
+    levelTime: 40000,          // v121: 48→40s（短局化：8 关制一局 ≈ 5.3 分钟）
     // v6 修复 (Task 12): levelRamp 已迁移到 LEVEL.RAMP（统一大写键），
     //   消费者 zombieManager.applyLevelRamp 读 r.SPAWN_INTERVAL_MULT / SPEED_MULT / TOUGH_PROB_BONUS
   },
   junior: {                    // v50: 原 middle(中学) 拆分 — 初中档，参数承袭
     name: '初中',
-    spawnInterval: 3200,
+    spawnInterval: 2900,       // v121: 3200→2900 出怪略密补偿短局压力
     baseSpeed: 38,
     maxZombies: 8,
     questionTimeLimit: 15000,
     difficultyWeights: { 1: 0.20, 2: 0.75, 3: 0.05 },  // 主体初中词池 + 小学复习 + 少量高中拓展
-    levelTime: 60000,          // v41: 60s 基准（一局 ≈ 11 分钟）
+    levelTime: 48000,          // v121: 60→48s 基准（8 关制一局 ≈ 6.1 分钟）
     // v6 修复 (Task 12): levelRamp 由 LEVEL.RAMP fallback 提供（见 gameManager L173）
   },
   senior: {                    // v50: 大学档退役 — 高中接棒顶格强度，参数承袭 college
@@ -37,7 +37,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 10,
     questionTimeLimit: 10000,
     difficultyWeights: { 1: 0.05, 2: 0.25, 3: 0.70 },  // 主体高中词池(原大学高阶) + 初中巩固
-    levelTime: 72000,          // v41: 60→72s（词汇难 → 留足思考，一局 ≈ 13 分钟）
+    levelTime: 58000,          // v121: 72→58s（词汇难留思考，8 关制一局 ≈ 7.3 分钟）
     // v6 修复 (Task 12): levelRamp 由 LEVEL.RAMP fallback 提供
   },
   ket: {                       // v50: 剑桥 KET (A2 Key) 考试档 — 词汇主体小学+初中池 + 考试专属词
@@ -47,7 +47,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 16000,
     difficultyWeights: { 1: 0.30, 2: 0.30, 4: 0.40 },  // A2 全谱: 易词复习 + KET 专属词(examWords.js)
-    levelTime: 54000,          // v50: 54s（A2 词汇偏易 → 短局快节奏，一局 ≈ 10 分钟）
+    levelTime: 45000,          // v121: 54→45s（A2 偏易短局，一局 ≈ 5.8 分钟）
   },
   pet: {                       // v50: 剑桥 PET (B1 Preliminary) 考试档 — 词汇主体初中+高中池 + 考试专属词
     name: 'PET',
@@ -56,7 +56,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 9,
     questionTimeLimit: 12000,
     difficultyWeights: { 2: 0.30, 3: 0.20, 5: 0.50 },  // B1 全谱: 中坚词 + PET 专属词(examWords.js)
-    levelTime: 66000,          // v50: 66s（B1 词汇偏难 → 留思考，一局 ≈ 12 分钟）
+    levelTime: 53000,          // v121: 66→53s（B1 偏难留思考，一局 ≈ 6.7 分钟）
   },
   // v82: 沪教版（上海教育出版社·五四制·牛津上海本地版）小学 1-5 年级上册五个词库档（v83: +下册 sh1b~sh5b）——
   //   独立词池模式（与 custom 同机制：整库出题，不混全量池），词库见 data/shanghaiWords.js。
@@ -68,7 +68,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 1 },
-    levelTime: 48000
+    levelTime: 40000
   },
   sh2: {
     name: '沪教二上',
@@ -77,7 +77,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 1 },
-    levelTime: 50000
+    levelTime: 42000
   },
   sh3: {
     name: '沪教三上',
@@ -86,7 +86,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 18000,
     difficultyWeights: { 1: 1 },
-    levelTime: 52000
+    levelTime: 43000
   },
   sh4: {
     name: '沪教四上',
@@ -95,7 +95,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 17000,
     difficultyWeights: { 1: 0.75, 2: 0.25 },
-    levelTime: 54000
+    levelTime: 45000
   },
   sh5: {
     name: '沪教五上',
@@ -104,7 +104,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 16000,
     difficultyWeights: { 1: 0.65, 2: 0.35 },
-    levelTime: 56000
+    levelTime: 47000
   },
   // v83: 沪教版一~五年级下册五档 —— 参数与同年级上册一致，词库见 data/shanghaiWords.js#SHxB
   sh1b: {
@@ -114,7 +114,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 1 },
-    levelTime: 48000
+    levelTime: 40000
   },
   sh2b: {
     name: '沪教二下',
@@ -123,7 +123,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 1 },
-    levelTime: 50000
+    levelTime: 42000
   },
   sh3b: {
     name: '沪教三下',
@@ -132,7 +132,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 18000,
     difficultyWeights: { 1: 1 },
-    levelTime: 52000
+    levelTime: 43000
   },
   sh4b: {
     name: '沪教四下',
@@ -141,7 +141,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 17000,
     difficultyWeights: { 1: 0.75, 2: 0.25 },
-    levelTime: 54000
+    levelTime: 45000
   },
   sh5b: {
     name: '沪教五下',
@@ -150,7 +150,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 16000,
     difficultyWeights: { 1: 0.65, 2: 0.35 },
-    levelTime: 56000
+    levelTime: 47000
   },
   // v84: 人教版 PEP 一~六年级上册六档 —— 独立词池模式（与 sh/custom 同机制：整库出题），
   //   词库见 data/pepWords.js。一/二年级为启蒙衔接档（PEP 三年级起点无 1-2 年级教材），
@@ -162,7 +162,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 1 },
-    levelTime: 48000
+    levelTime: 40000
   },
   pep2: {
     name: 'PEP二上',
@@ -171,7 +171,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 1 },
-    levelTime: 50000
+    levelTime: 42000
   },
   pep3: {
     name: 'PEP三上',
@@ -180,7 +180,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 18000,
     difficultyWeights: { 1: 1 },
-    levelTime: 52000
+    levelTime: 43000
   },
   pep4: {
     name: 'PEP四上',
@@ -189,7 +189,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 17000,
     difficultyWeights: { 1: 0.75, 2: 0.25 },
-    levelTime: 54000
+    levelTime: 45000
   },
   pep5: {
     name: 'PEP五上',
@@ -198,7 +198,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 16000,
     difficultyWeights: { 1: 0.65, 2: 0.35 },
-    levelTime: 56000
+    levelTime: 47000
   },
   pep6: {
     name: 'PEP六上',
@@ -207,7 +207,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 15000,
     difficultyWeights: { 1: 0.55, 2: 0.45 },
-    levelTime: 58000
+    levelTime: 48000
   },
   // v84: 人教版 PEP 一~六年级下册六档 —— 参数与同年级上册一致，词库见 data/pepWords.js#PEPxB
   pep1b: {
@@ -217,7 +217,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 1 },
-    levelTime: 48000
+    levelTime: 40000
   },
   pep2b: {
     name: 'PEP二下',
@@ -226,7 +226,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 1 },
-    levelTime: 50000
+    levelTime: 42000
   },
   pep3b: {
     name: 'PEP三下',
@@ -235,7 +235,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 18000,
     difficultyWeights: { 1: 1 },
-    levelTime: 52000
+    levelTime: 43000
   },
   pep4b: {
     name: 'PEP四下',
@@ -244,7 +244,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 17000,
     difficultyWeights: { 1: 0.75, 2: 0.25 },
-    levelTime: 54000
+    levelTime: 45000
   },
   pep5b: {
     name: 'PEP五下',
@@ -253,7 +253,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 16000,
     difficultyWeights: { 1: 0.65, 2: 0.35 },
-    levelTime: 56000
+    levelTime: 47000
   },
   pep6b: {
     name: 'PEP六下',
@@ -262,7 +262,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 15000,
     difficultyWeights: { 1: 0.55, 2: 0.45 },
-    levelTime: 58000
+    levelTime: 48000
   },
   // v86: 外研版（一年级起点）一~六年级上册六档 —— 独立词池模式（整库出题），
   //   词库见 data/wyWords.js。一/二年级有真实教材（外研一起系列），参数承袭 PEP 同级温和值；
@@ -274,7 +274,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 1 },
-    levelTime: 48000
+    levelTime: 40000
   },
   wy2: {
     name: '外研二上',
@@ -283,7 +283,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 1 },
-    levelTime: 50000
+    levelTime: 42000
   },
   wy3: {
     name: '外研三上',
@@ -292,7 +292,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 18000,
     difficultyWeights: { 1: 1 },
-    levelTime: 52000
+    levelTime: 43000
   },
   wy4: {
     name: '外研四上',
@@ -301,7 +301,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 17000,
     difficultyWeights: { 1: 0.75, 2: 0.25 },
-    levelTime: 54000
+    levelTime: 45000
   },
   wy5: {
     name: '外研五上',
@@ -310,7 +310,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 16000,
     difficultyWeights: { 1: 0.65, 2: 0.35 },
-    levelTime: 56000
+    levelTime: 47000
   },
   wy6: {
     name: '外研六上',
@@ -319,7 +319,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 15000,
     difficultyWeights: { 1: 0.55, 2: 0.45 },
-    levelTime: 58000
+    levelTime: 48000
   },
   // v86: 外研版（一年级起点）一~六年级下册六档 —— 参数与同年级上册一致，词库见 data/wyWords.js#WYxB
   wy1b: {
@@ -329,7 +329,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 1 },
-    levelTime: 48000
+    levelTime: 40000
   },
   wy2b: {
     name: '外研二下',
@@ -338,7 +338,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 1 },
-    levelTime: 50000
+    levelTime: 42000
   },
   wy3b: {
     name: '外研三下',
@@ -347,7 +347,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 18000,
     difficultyWeights: { 1: 1 },
-    levelTime: 52000
+    levelTime: 43000
   },
   wy4b: {
     name: '外研四下',
@@ -356,7 +356,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 17000,
     difficultyWeights: { 1: 0.75, 2: 0.25 },
-    levelTime: 54000
+    levelTime: 45000
   },
   wy5b: {
     name: '外研五下',
@@ -365,7 +365,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 16000,
     difficultyWeights: { 1: 0.65, 2: 0.35 },
-    levelTime: 56000
+    levelTime: 47000
   },
   wy6b: {
     name: '外研六下',
@@ -374,7 +374,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 7,
     questionTimeLimit: 15000,
     difficultyWeights: { 1: 0.55, 2: 0.45 },
-    levelTime: 58000
+    levelTime: 48000
   },
   // v35: 自定义词库档 — 用户导入词库文件(如「上海五年级英语·新教材」),
   // 游戏仅从导入词库出题。难度参数取 primary 同款温和值(导入场景多为家长
@@ -387,7 +387,7 @@ const DIFFICULTY_CONFIG = {
     maxZombies: 6,
     questionTimeLimit: 20000,
     difficultyWeights: { 1: 0.6, 2: 0.3, 3: 0.1 },
-    levelTime: 60000           // v41: 基准；实际按词库平均难度插值 48~72s（见 gameManager._computeLevelTimeMs）
+    levelTime: 48000           // v121: 基准 48s；实际按词库平均难度插值 40~58s（见 gameManager._computeLevelTimeMs）
   }
 };
 
@@ -542,21 +542,21 @@ const LIVES = {
 // ============ 关卡推进（混合模式） ============
 // 每 levelTime ms 推进一关，参数按 levelRamp 递增；MAX_LEVEL 后不再加速
 const LEVEL = {
-  TIME_PER_LEVEL: 60000,       // 每关 60 秒（兜底值；实际取难度档 levelTime）
+  TIME_PER_LEVEL: 48000,       // 每关 48 秒（兜底值；实际取难度档 levelTime）
   // v41: 一局时长随单词难易度伸缩 — 易→短局快节奏, 难→长局留思考
-  //   插值边界与 DIFFICULTY_CONFIG.primary(48s)/senior(72s) 成对维护（v50: college→senior）
-  LEVEL_TIME_EASY: 48000,      // 词库平均难度 1.0 → 每关 48s（全程 ≈ 9 分钟）
-  LEVEL_TIME_HARD: 72000,      // 词库平均难度 3.0 → 每关 72s（全程 ≈ 13 分钟）
-  MAX_LEVEL: 10,               // v51: 12→10 一局适当缩短（小学≈7.2min/初中9/高中10.8 + 终局大波收尾; v31 曾 20→12）
+  //   插值边界与 DIFFICULTY_CONFIG.primary(40s)/senior(58s) 成对维护
+  LEVEL_TIME_EASY: 40000,      // 词库平均难度 1.0 → 每关 40s（8 关全程 ≈ 5.3 分钟）
+  LEVEL_TIME_HARD: 58000,      // 词库平均难度 3.0 → 每关 58s（8 关全程 ≈ 7.3 分钟）
+  MAX_LEVEL: 8,                // v121: 10→8 短局化（一局约 5-7 分钟 + 终局大波收尾）
   // v38: 末关收官 — 第 12 关开局停止生成，清完场上存量即胜利
   FINAL_CLEAR_GRACE_MS: 1500,  // 场清后定格时长(ms)：死亡动画收尾 + 通关仪式感
   // v51: 僵尸王终局大波 — 进入末关时王率先入场, 护卫队按节奏跟上
-  KING_WAVE_ESCORTS: 9,        // 护卫僵尸数(3 车道 × 3, 类型按当前难度权重抽取)
+  KING_WAVE_ESCORTS: 7,        // v121: 9→7 护卫僵尸数（类型按当前难度权重抽取）
   KING_WAVE_STAGGER_MS: 400,   // 护卫入场间隔(ms)（波次感 + 防单帧 10 只同屏的性能尖峰）
-  // v60: 中场僵尸波 — 第 3/6 关开局各来一波迷你波（4 只快速入场），给长局
+  // v60: 中场僵尸波 — 第 2/5 关开局各来一波迷你波（4 只快速入场），给短局
   //   制造节奏起伏; 独立于终局大波队列(zombieManager._midWaveQueue), 不影响
   //   胜利判定(仍然只看终局大波 isFinalWaveDone)
-  MID_WAVES: [3, 6],           // 触发关卡
+  MID_WAVES: [2, 5],           // v121: [3,6]→[2,5] 触发关卡（8 关制前移）
   MID_WAVE_SIZE: 4,            // 每波僵尸数
   MID_WAVE_WARN_MS: 1500,      // 预警时长(ms)：toast 后 ~1.5s 僵尸才入场
   MID_WAVE_STAGGER_MS: 550,    // 波内入场间隔(ms)
@@ -730,7 +730,7 @@ const ZOMBIE = {
   HIT_FLASH_MS: 200,             // 受击闪烁衰减时长(ms) — renderer 端闪烁正弦除数耦合
   HIT_FLASH_DIV: 30,             // 受击闪烁正弦除数（与 HIT_FLASH_MS 配对调谐闪频）
   SPAWN_INTERVAL_MIN_MS: 1200,   // 生成间隔下限(ms) — 任何递减都不得低于此值
-  SPAWN_INTERVAL_DEFAULT_MS: 3200, // 难度未指定时默认间隔(ms)
+  SPAWN_INTERVAL_DEFAULT_MS: 2900, // v121: 3200→2900 出怪略密补偿短局压力（难度未指定时默认间隔）
   BASE_SPEED_DEFAULT: 38,        // 难度未指定时默认基础速度
   MAX_ZOMBIES_DEFAULT: 8,         // 默认同屏僵尸上限
   OVERSHOOT_MULT: 2.5,           // 生成超时强制倍数（spawnTimer ≥ interval×N 即强制生成）
@@ -749,7 +749,15 @@ const ZOMBIE = {
   SPAWN_POP_MS: 280,             // 出场弹入动画时长(ms) — renderer _drawZombie 读取 spawnTime 计算
   WALK_TILT: 0.045,              // 行走身体倾斜幅度(rad，脚步踏步感)
   EAT_LUNGE_RATIO: 0.10,         // 啃食前扑幅度(× r，朝植物方向点头)
-  DIE_FALL_RAD: 1.05             // 死亡倒地旋转角(rad，≈60° 侧倒)
+  DIE_FALL_RAD: 1.05,            // 死亡倒地旋转角(rad，≈60° 侧倒)
+  // v121: 金僵尸 — 任意类型 6% 概率金色变体（移速快但更脆，击杀掉 3 颗阳光）
+  GOLDEN: {
+    CHANCE: 0.06,                // 生成概率
+    SPEED_MULT: 1.25,            // 移速 +25%
+    HP_MULT: 0.85,               // 血量 ×0.85
+    SUN_DROP_COUNT: 3,           // 击杀掉落阳光颗数
+    SUN_VALUE: 25                // 每颗面值（合计 75）
+  }
 };
 
 // ============ 植物通用参数 ============
@@ -823,6 +831,14 @@ const QUIZ = {
     SLOW_MS: 1500          // 缓速时长(ms)
   },
   FREEZE_FACTOR: 0.25,     // v60: 寒冰脉冲减速因子（比寒冰射手 0.5 更强, 仪式感）
+  // v121: 狂热时刻 Fever — 连击达 8 触发 8 秒：植物射速 +50%、答题阳光 ×2
+  //   结束后连击断开再爬到 8 可再触发（恰达阈值触发，combo 持续 >8 不重复）
+  FEVER: {
+    COMBO: 8,              // 触发连击数
+    DURATION_MS: 8000,     // 狂热时长(ms)
+    FIRE_RATE_MULT: 1.5,   // 植物射速倍率（攻击冷却加速）
+    SUN_MULT: 2            // 答题阳光奖励倍率
+  },
   // v61: 里程碑全屏彩带 — 页面层纯 CSS 动画（与 Canvas 渲染/粒子系统零耦合, 不碰 task56 burst 计数）
   // 三档强度随里程碑档位递增: combo 5 洒彩带 / 10 加星 / 15 金色调+更多星
   CONFETTI: {

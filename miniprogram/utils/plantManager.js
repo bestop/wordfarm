@@ -23,6 +23,7 @@ class PlantManager {
     this.projectiles = [];     // 活跃投射物数组
     this.suns = [];            // v3: 可收集阳光数组（向日葵产出）
     this.version = 0;          // v3: suns 变更版本号，便于页面对比是否需要刷新
+    this.feverFireMult = 1;    // v121: 狂热射速倍率（gameManager 设置，1=常态）
   }
 
   /**
@@ -32,6 +33,7 @@ class PlantManager {
     this.plants = [];
     this.projectiles = [];
     this.suns = [];
+    this.feverFireMult = 1;    // v121: 新局复位狂热射速
     this.version++;
   }
 
@@ -193,7 +195,8 @@ class PlantManager {
 
       // 攻击型植物：射击
       if (def.attackInterval > 0 && def.projectile) {
-        p.attackCooldown -= dt;
+        // v121: 狂热时刻攻击冷却加速（射速 +50%）
+        p.attackCooldown -= dt * (this.feverFireMult || 1);
         if (p.attackCooldown <= 0) {
           // v48: multiLane 植物(火焰射手)目标感知扩展到覆盖车道(本路+邻路),
           //      邻路有来袭僵尸即触发齐射; 单路植物语义不变
@@ -624,6 +627,7 @@ class PlantManager {
     this.plants = [];
     this.projectiles = [];
     this.suns = [];
+    this.feverFireMult = 1;    // v121: 新局复位狂热射速
     this.version++;
   }
 }

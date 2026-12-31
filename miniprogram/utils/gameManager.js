@@ -46,6 +46,7 @@ class GameManager {
       level: 1,                     // v2: 当前关卡
       levelTimer: 0,                // v2: 关卡计时器(ms)
       combo: 0,
+      fever: false,          // v121: 狂热时刻状态（HUD/渲染光晕读）
       isPlaying: false,
       gameTime: 0,           // 累计游戏时长(ms)
       paused: false,
@@ -70,6 +71,7 @@ class GameManager {
     this.onScoreChange = null;      // 分数变化回调
     this.onDefenseChange = null;    // v2: 防线变化回调（替代 onLifeChange）
     this.onComboChange = null;      // 连击变化回调
+    this.onFeverChange = null;      // v121: 狂热时刻回调 (active) => void
     this.onSunlightChange = null;   // 阳光变化回调
     this.onShopSelect = null;       // 商店选中变化回调
     this.onShovelSelect = null;     // v66: 铲子选中变化回调
@@ -100,6 +102,7 @@ class GameManager {
       level: 1,
       levelTimer: 0,
       combo: 0,
+      fever: false,          // v121: 狂热时刻状态
       isPlaying: false,
       gameTime: 0,
       paused: false,
@@ -125,6 +128,7 @@ class GameManager {
     this._questionTimeBonusMs = 0;    // v61: 护学限时加成（当前题生效值, 每题在 _nextQuestion 消费）
     this._pendingRecoveryBonusMs = 0; // v61: 护学限时加成（待落位值, answer 错分支预置）
     this._levelTimeMs = this._computeLevelTimeMs(difficulty, cfg, wordBank);   // v41: 一局节奏（易→短/难→长）
+    this._feverUntil = 0;           // v121: 狂热截止 gameTime（0=未狂热；暂停主循环停摆天然冻结）
     console.info('[GameManager] v41 一局节奏: 每关 ' + (this._levelTimeMs / 1000) +
       's, 预计全程 ~' + Math.round((LEVEL.MAX_LEVEL - 1) * this._levelTimeMs / 60000) + ' 分钟 + 收官清场');
 
@@ -189,6 +193,10 @@ class GameManager {
 
       fpsMonitor.tick();
       this.state.gameTime += dt;
+      // v121: 狂热时刻到期（gameTime 计时，暂停冻结）
+      if (this.state.fever && this.state.gameTime >= this._feverUntil) {
+        this._setFever(false);
+      }
 
       // v2: 关卡推进（混合模式）— 每 levelTime ms 推进一关
       this.state.levelTimer += dt;
@@ -202,7 +210,7 @@ class GameManager {
         this.state.levelTimer = 0;
         const rampCfg = (cfg && cfg.levelRamp) || LEVEL.RAMP;
         zombieManager.applyLevelRamp(this.state.level, rampCfg);
-        // v38: 末关收官 — 进入末关(v51: MAX_LEVEL=10)即停止常规生成；
+        // v38: 末关收官 — 进入末关(MAX_LEVEL=8)即停止常规生成；
         //   旧胜利条件（gameTime≥全程 + 场清）因末关仍持续生成，
         //   「场上 0 僵尸」窗口只有 ~1.2s 生成间隙，几乎不可达
         if (this.state.level >= LEVEL.MAX_LEVEL) {
@@ -211,8 +219,8 @@ class GameManager {
           // v51: 僵尸王终局大波 — 王率先入场 + 护卫队跟上（清完整波才通关, 见胜利判定大波守卫）
           zombieManager.launchFinalWave();
         }
-        // v60: 中场僵尸波 — 第 3/6 关开局额外一波压场（长局节奏起伏）;
-        //   与末关互斥（LEVEL.MID_WAVES [3,6] vs MAX_LEVEL 10）, 预警 toast
+        // v60: 中场僵尸波 — 第 2/5 关开局额外一波压场（短局节奏起伏）;
+        //   与末关互斥（LEVEL.MID_WAVES [2,5] vs MAX_LEVEL 8）, 预警 toast
         //   由页面侧 onLevelChange 发出, 僵尸经 MID_WAVE_WARN_MS 预警窗口后
         //   入场（常规生成不受影响, 独立于终局大波与胜利判定）
         if (LEVEL.MID_WAVES.indexOf(this.state.level) >= 0) {
@@ -412,8 +420,11 @@ class GameManager {
     }
 
     if (result.correct) {
-      // 答对：加阳光
-      this._addSunlight(result.sunlightReward);
+      // 答对：加阳光（v121 狂热中答题阳光 ×2；触发狂热的那一题按常态结算）
+      const sunReward = this.state.fever
+        ? result.sunlightReward * QUIZ.FEVER.SUN_MULT
+        : result.sunlightReward;
+      this._addSunlight(sunReward);
       this.state.score += result.score;
       this.state.combo = result.combo;
       this.state.maxCombo = Math.max(this.state.maxCombo, result.combo);
@@ -422,9 +433,14 @@ class GameManager {
       if (this.onComboChange) this.onComboChange(this.state.combo);
       // v60: 连击里程碑奖励 + 单词魔法弹（答对 = 直接参战, 学习与战斗强绑定）
       this._resolveComboMilestone(result.combo);
+      // v121: 狂热时刻 — 连击恰达 8 触发（断连重爬可再触发；狂热中不重复延长）
+      if (result.combo === QUIZ.FEVER.COMBO && !this.state.fever) {
+        this._feverUntil = this.state.gameTime + QUIZ.FEVER.DURATION_MS;
+        this._setFever(true);
+      }
       if (result.combo >= QUIZ.MAGIC.MIN_COMBO) combatResolver.onQuizMagic(this);
       this._nextQuestion();
-      return { correct: true, score: result.score, combo: result.combo, sunlightReward: result.sunlightReward };
+      return { correct: true, score: result.score, combo: result.combo, sunlightReward: sunReward };
     } else {
       // 答错：v45 温和化(首错免罚) → v61 演进「警示一次 + 护学接管」:
       //   连续第 2 错全场临时加速一次（学习的后果感）; 第 3 错起不再加压, 转入
@@ -451,6 +467,15 @@ class GameManager {
       this._nextQuestion();
       return { correct: false, score: 0, combo: 0, sunlightReward: 0 };
     }
+  }
+
+  /**
+   * v121: 狂热时刻开关 — 同步植物射速倍率 + 页面回调（toast/HUD）
+   */
+  _setFever(active) {
+    this.state.fever = !!active;
+    plantManager.feverFireMult = active ? QUIZ.FEVER.FIRE_RATE_MULT : 1;
+    if (this.onFeverChange) this.onFeverChange(this.state.fever);
   }
 
   /**
@@ -514,7 +539,7 @@ class GameManager {
 
   /**
    * v41: 计算本局每关时长 — 一局时间随单词难易度伸缩
-   * 内置档：直接取难度档 levelTime（小学 48s / 初中 60s / 高中 72s — v50 重划）
+   * 内置档：直接取难度档 levelTime（小学 40s / 初中 48s / 高中 58s — v121 短局化）
    * 自定义档：按导入词库平均难度(1.0~3.0)线性插值 LEVEL_TIME_EASY~HARD，
    *   整秒取整（词库 difficulty 经 customWordPack 归一 ∈ {1,2,3}，
    *   兜底：无合法难度字段 → 保守用基准值）

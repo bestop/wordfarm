@@ -4,7 +4,7 @@
 // 逻辑层不依赖 React — 由组件驱动 RAF 循环并调用 update(dt)
 
 import {
-  COMBAT, DIFFICULTY_CONFIG, GRID, LIVES, LEVEL, PARTICLE, PLANT, PLANT_TYPES,
+  COMBAT, DIFFICULTY_CONFIG, FEVER, GOLDEN, GRID, LIVES, LEVEL, PARTICLE, PLANT, PLANT_TYPES,
   PERFORMANCE, QUIZ, SCORING, SUNLIGHT, ZOMBIE, ZOMBIE_TYPES, ZOMBIE_TYPE_WEIGHTS,
   type DifficultyKey, type PlantType, type ZombieType,
 } from './constants'
@@ -36,6 +36,7 @@ export interface EngineZombie {
   attackTimer: number
   summonTimer: number
   targetPlantId: number | null
+  golden: boolean // v121: 金僵尸变体（快而脆, 击杀爆阳光）
 }
 
 export interface EnginePlant {
@@ -158,6 +159,8 @@ export interface ViewSnapshot {
   feedback: { kind: 'correct' | 'wrong' | 'timeout'; until: number; note?: string } | null
   banner: { text: string; sub: string; until: number } | null
   wrongStreak: number
+  feverActive: boolean // v121: 狂热时刻进行中
+  feverRemainMs: number
   version: number
 }
 
@@ -177,6 +180,8 @@ export class GameEngine {
   plantsPlaced = 0
   difficulty: DifficultyKey = 'junior'
   wrongStreak = 0
+  feverTimer = 0 // v121: 狂热剩余 ms（gameTime 基准, 暂停天然冻结）
+  private feverArmed = true // 狂热可触发开关（触发后关, 连击断开且非狂热时重开）
 
   zombies: EngineZombie[] = []
   plants: EnginePlant[] = []
@@ -258,6 +263,8 @@ export class GameEngine {
     this.plantsPlaced = 0
     this.wrongStreak = 0
     this.comboMult = 1
+    this.feverTimer = 0
+    this.feverArmed = true
 
     this.zombies = []
     this.plants = []
@@ -296,7 +303,7 @@ export class GameEngine {
     this.emitView(true)
   }
 
-  /** v41: 一局节奏 — 自定义档按词库平均难度 1.0~3.0 线性插值 48~72s */
+  /** 一局节奏 — 自定义档按词库平均难度 1.0~3.0 线性插值 40~58s */
   private _computeLevelTimeMs() {
     if (this.difficulty !== 'custom') return this.cfg.levelTime
     const words = this.wordBank
@@ -356,6 +363,8 @@ export class GameEngine {
       feedback: this.feedback && this.feedback.until > Date.now() ? this.feedback : null,
       banner: this.banner && this.banner.until > Date.now() ? this.banner : null,
       wrongStreak: this.wrongStreak,
+      feverActive: this.feverTimer > 0,
+      feverRemainMs: Math.max(0, this.feverTimer),
       version: this.version,
     }
   }
@@ -454,6 +463,14 @@ export class GameEngine {
         wrongStreak: this.wrongStreak, duplicate: true }
     }
     if (result.correct) {
+      // v121 狂热时刻: 连击达阈值且已武装 → 触发（触发题本身的阳光也翻倍, 爽感拉满）
+      if (result.combo >= FEVER.COMBO && this.feverTimer <= 0 && this.feverArmed) {
+        this.feverTimer = FEVER.DURATION_MS
+        this.feverArmed = false
+        this.banner = { text: '🔥 狂热时刻！', sub: '植物射速 +50% · 答题阳光 ×2', until: Date.now() + 1800 }
+        audioManager.play('level_up')
+      }
+      if (this.feverTimer > 0) result.sunlightReward *= FEVER.SUN_MULT
       this._addSunlight(result.sunlightReward)
       this.score += result.score
       this.combo = result.combo
@@ -489,6 +506,8 @@ export class GameEngine {
           )
         : 0
       this.combo = 0
+      // v121: 连击断开且不在狂热中 → 狂热重新武装（狂热中才断则等狂热结束后再断一次）
+      if (this.feverTimer <= 0) this.feverArmed = true
       this.comboMult = 1 // v90: 答错连击倍率一并归位（与 combo 清零语义一致）
       this.wrongStreak = result.wrongStreak
       this.feedback = { kind: 'wrong', until: Date.now() + 900 }
@@ -504,6 +523,7 @@ export class GameEngine {
     this.quiz.registerTimeout()
     audioManager.play('wrong')
     this.combo = 0
+    if (this.feverTimer <= 0) this.feverArmed = true // v121: 超时断连同样重新武装狂热
     this.feedback = { kind: 'timeout', until: Date.now() + 900 }
     this._nextQuestion()
     this.emitView(true)
@@ -751,6 +771,7 @@ export class GameEngine {
     dt = Math.min(dt, PERFORMANCE.MAX_DELTA)
     const dtSec = dt / 1000
     this.gameTime += dt
+    if (this.feverTimer > 0) this.feverTimer = Math.max(0, this.feverTimer - dt) // v121 狂热倒计时
 
     // 1. 关卡推进
     this.levelTimer += dt
@@ -765,7 +786,7 @@ export class GameEngine {
         until: Date.now() + 2200,
       }
       if (this.level === LEVEL.MAX_LEVEL) this._launchFinalWave()
-      // v90 同步小程序 v60: 中场僵尸波 — 第 3/6 关开局额外一波压场（长局节奏起伏;
+      // 中场僵尸波 — 第 2/5 关开局额外一波压场（短局节奏起伏;
       //   与末关互斥, 常规生成照常, 独立于终局大波与胜利判定）
       else if (LEVEL.MID_WAVES.includes(this.level)) this._launchMidWave()
       this.emitView(true)
@@ -860,14 +881,18 @@ export class GameEngine {
     if (this.zombies.length >= PERFORMANCE.POOL_MAX) return null
     const def = ZOMBIE_TYPES[type]
     const baseSpeed = this.cfg.baseSpeed || ZOMBIE.BASE_SPEED_DEFAULT
+    // v121 金僵尸: 任意类型 6% 变异 — 移速 +25%、血量 ×0.85（快而脆的优先目标）
+    const golden = Math.random() < GOLDEN.CHANCE
+    const hp = Math.max(1, Math.round(def.baseHealth * hpMult * (golden ? GOLDEN.HEALTH_MULT : 1)))
     const z: EngineZombie = {
       id: this.idSeq++,
       type,
       lane,
       progress,
-      speed: ((baseSpeed * def.speedMultiplier) / ZOMBIE.SPEED_PATH_REF) * this.speedMult,
-      health: Math.round(def.baseHealth * hpMult),
-      maxHealth: Math.round(def.baseHealth * hpMult),
+      speed: ((baseSpeed * def.speedMultiplier) / ZOMBIE.SPEED_PATH_REF) * this.speedMult
+        * (golden ? GOLDEN.SPEED_MULT : 1),
+      health: hp,
+      maxHealth: hp,
       state: 'walking',
       slowFactor: 1,
       slowTimer: 0,
@@ -880,6 +905,7 @@ export class GameEngine {
       attackTimer: 0,
       summonTimer: type === 'dancer' ? ZOMBIE.DANCER_SUMMON_DELAY_MS : 0,
       targetPlantId: null,
+      golden,
     }
     this.zombies.push(z)
     return z
@@ -937,7 +963,7 @@ export class GameEngine {
     audioManager.play('final_wave')
     const kingLane = Math.floor(Math.random() * GRID.ROWS)
     this.waveQueue = [{ type: 'king', lane: kingLane }]
-    // 9 护卫: 车道轮转 3×3 均衡 + 随机起始偏移（对齐小程序 launchFinalWave）, 类型按当前权重抽取
+    // 7 护卫: 车道轮转均衡 + 随机起始偏移, 类型按当前权重抽取
     const offset = Math.floor(Math.random() * GRID.ROWS)
     for (let i = 0; i < LEVEL.KING_WAVE_ESCORTS; i++) {
       this.waveQueue.push({ type: this._rollZombieType(), lane: (i + offset) % GRID.ROWS })
@@ -964,7 +990,7 @@ export class GameEngine {
   }
 
   /**
-   * v90 同步小程序 v60: 中场僵尸波 — LEVEL.MID_WAVES 关开局的一波快速压场
+   * 中场僵尸波 — LEVEL.MID_WAVES 关开局的一波快速压场
    * - 类型按当前权重抽取（关卡 ramp 自动生效）; 车道轮转 + 随机偏移 → 波内均衡压场
    * - 首只延迟 MID_WAVE_WARN_MS（预警窗口, banner 先行）, 之后按 MID_WAVE_STAGGER_MS 节奏入场
    * - 不受 maxZombies 配额限制（压力事件定位, 同终局大波/舞王召唤惯例）, POOL_MAX 兑底
@@ -1053,7 +1079,8 @@ export class GameEngine {
 
       // 射手类（shooter / freezer / fire）
       if (def.projectile) {
-        p.attackTimer += dt
+        // v121 狂热时刻: 射手类射速 +50%（攻击计时加速累积）
+        p.attackTimer += dt * (this.feverTimer > 0 ? FEVER.FIRE_RATE_MULT : 1)
         const target = this._findTarget(p)
         if (!target) {
           if (p.attackTimer > PLANT.NO_TARGET_RETRY_MS) p.attackTimer = PLANT.NO_TARGET_RETRY_MS
@@ -1261,9 +1288,22 @@ export class GameEngine {
       x: pos.x, y: pos.y - 18, text: `+${ZOMBIE_TYPES[z.type].scoreReward}`,
       color: '#66BB6A', life: 800, maxLife: 800, size: 14,
     })
-    // v90 同步小程序 v60: 击杀掉宝 — 概率掉落一颗可收集阳光（掉宝是惊喜不是权益,
-    //   同屏超限时放弃掉落不做入账补偿 —— 引导玩家勤收集, 对齐小程序 spawnLootSun 语义）
-    if (this.suns.length < SUNLIGHT.FIELD_MAX && Math.random() < SUNLIGHT.LOOT_CHANCE) {
+    if (z.golden) {
+      // v121 金僵尸击杀: 爆 3 颗阳光（同屏超限部分由 _spawnSun 自动入账, 奖励不落空）
+      //   + 金色粒子 + 额外分数, 仪式感拉满
+      this.score += GOLDEN.SCORE_BONUS
+      this._addBurst(pos.x, pos.y, '#FFD93C', 22)
+      this._addBurst(pos.x, pos.y, '#FFF3B0', 12)
+      for (let i = 0; i < GOLDEN.SUN_ORBS; i++) {
+        this._spawnSun(pos.x + (i - 1) * 26, pos.y - 6 - (i % 2) * 10, GOLDEN.SUN_VALUE)
+      }
+      this.floats.push({
+        x: pos.x, y: pos.y - 38, text: `✨ 金僵尸 +${GOLDEN.SUN_ORBS * GOLDEN.SUN_VALUE} 阳光`,
+        color: '#F9A825', life: 1100, maxLife: 1100, size: 16,
+      })
+    } else if (this.suns.length < SUNLIGHT.FIELD_MAX && Math.random() < SUNLIGHT.LOOT_CHANCE) {
+      // 击杀掉宝 — 概率掉落一颗可收集阳光（掉宝是惊喜不是权益,
+      //   同屏超限时放弃掉落不做入账补偿 —— 引导玩家勤收集）
       this._spawnSun(pos.x, pos.y, SUNLIGHT.LOOT_VALUE)
     }
     audioManager.play('kill')

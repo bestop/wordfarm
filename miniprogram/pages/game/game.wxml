@@ -30,11 +30,12 @@
         </view>
       </view>
       <!-- 连击 -->
-      <view class="hud-item hud-combo {{combo >= 2 ? 'combo-active anim-pulse' : ''}}">
-        <view class="hud-label">连击</view>
+      <view class="hud-item hud-combo {{fever ? 'fever-active anim-pulse' : (combo >= 2 ? 'combo-active anim-pulse' : '')}}">
+        <view class="hud-label">{{fever ? '🔥狂热' : '连击'}}</view>
         <view class="hud-value">
           <text>x{{combo}}</text>
-          <text wx:if="{{combo >= 5}}" class="combo-fire">🔥</text>
+          <text wx:if="{{combo >= 5 && !fever}}" class="combo-fire">🔥</text>
+          <text wx:if="{{fever}}" class="combo-fire">阳光×2</text>
         </view>
       </view>
       <!-- 暂停按钮 -->

@@ -80,6 +80,7 @@ Page({
     level: 1,                 // v2: 当前关卡
     combo: 0,
     comboMult: 1,
+    fever: false,             // v121: 狂热时刻 HUD 状态
     paused: false,
     // 阳光经济 / 植物
     sunlight: SUNLIGHT.INITIAL,
@@ -168,6 +169,15 @@ Page({
       }
     };
     gameManager.onComboChange = (c) => this._onComboChange(c);
+    // v121: 狂热时刻 — HUD 状态 + 触发提示（射速/阳光倍率在管理器侧结算）
+    gameManager.onFeverChange = (active) => {
+      this.setData({ fever: !!active });
+      if (active) {
+        wx.showToast({ title: '🔥 狂热时刻！射速提升 · 阳光双倍', icon: 'none', duration: 1600 });
+        audioManager.play(ASSET_KEYS.AUDIO.LEVEL_UP);
+        if (wx.vibrateShort) wx.vibrateShort({ type: 'medium' });
+      }
+    };
     gameManager.onSunlightChange = (sunlight) => this._onSunlightChange(sunlight);
     gameManager.onShopSelect = (type) => this._onPlantSelectionChanged(type);
     gameManager.onShovelSelect = (sel) => this.setData({ shovelSelected: !!sel });   // v66: 铲子态同步
@@ -828,6 +838,7 @@ Page({
       defenseLines: 3,
       level: 1,
       combo: 0,
+      fever: false,
       sunlight: SUNLIGHT.INITIAL,
       selectedPlant: null,
       selectedPlantName: '',

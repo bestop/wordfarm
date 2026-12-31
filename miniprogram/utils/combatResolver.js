@@ -6,7 +6,7 @@
 // gameManager 战斗结算职责收敛为同名薄委托(调用面/注释引用/测试面不变)
 // 会话轨迹与拆分前逐条一致(scripts/task56 trace 比对验证)
 const {
-  PARTICLE, PLANT, COMBAT, GRID, ASSET_KEYS, QUIZ, SUNLIGHT
+  PARTICLE, PLANT, COMBAT, GRID, ASSET_KEYS, QUIZ, SUNLIGHT, ZOMBIE
 } = require('./constants.js');
 const { zombieManager } = require('./zombieManager.js');
 const { plantManager } = require('./plantManager.js');
@@ -21,7 +21,16 @@ const audioManager = require('./audioManager.js');
  *   精确断言（1/最后一位/3），任何额外粒子都会破坏既有验证口径
  * @param {{x:number, y:number}} pos - 阵亡位置（canvas 像素）
  */
-function _rollLootDrop(pos) {
+function _rollLootDrop(pos, zombie) {
+  // v121: 金僵尸必掉 3 颗阳光（错位散开，合计 75），不再 roll 普通掉宝
+  if (zombie && zombie.golden) {
+    for (let i = 0; i < ZOMBIE.GOLDEN.SUN_DROP_COUNT; i++) {
+      plantManager.spawnLootSun(
+        pos.x + (i - 1) * 26, pos.y + (i % 2 ? 14 : -10), ZOMBIE.GOLDEN.SUN_VALUE);
+    }
+    renderer.addBurst(pos.x, pos.y, '#FFC02E', PARTICLE.BURST_KILL);
+    return;
+  }
   if (Math.random() < SUNLIGHT.LOOT_CHANCE) {
     plantManager.spawnLootSun(pos.x, pos.y, SUNLIGHT.LOOT_VALUE);
   }
@@ -43,7 +52,7 @@ function onProjectileHit(game, zombie, proj) {
     // v6 修复 (Task 12): 击杀粒子数 → PARTICLE.BURST_KILL
     renderer.addBurst(pos.x, pos.y, zombie.color, PARTICLE.BURST_KILL);
     if (game.onScoreChange) game.onScoreChange(game.state.score);
-    _rollLootDrop(pos);   // v60: 击杀掉宝 roll
+    _rollLootDrop(pos, zombie);   // v60: 击杀掉宝 roll（v121 金僵尸必掉 3 阳光）
   }
 }
 
@@ -181,7 +190,7 @@ function onPlantExplode(game, plant) {
         const pos = pathManager.getPosition(z.pathIndex, z.progress);
         // v6 修复 (Task 12): 每僵尸粒子数 → PARTICLE.BURST_EXPLODE_PER_ZOMBIE
         renderer.addBurst(pos.x, pos.y, z.color, PARTICLE.BURST_EXPLODE_PER_ZOMBIE);
-        _rollLootDrop(pos);   // v60: 击杀掉宝 roll
+        _rollLootDrop(pos, zombie);   // v60: 击杀掉宝 roll（v121 金僵尸必掉 3 阳光）
       }
     }
   }

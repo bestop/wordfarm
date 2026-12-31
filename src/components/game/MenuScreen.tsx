@@ -465,7 +465,7 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
             <div className="space-y-3 text-sm text-[#5D4037] leading-6">
               <section className="wf-glass rounded-2xl p-3.5">
                 <p className="flex items-center gap-1.5 font-bold mb-1"><PlushIcon name="target" size={24} /> 游戏目标</p>
-                <p>守住农场篱笆门，闯过全部 10 关。僵尸共 10 波、越往后越强；第 10 关僵尸王携护卫队压境，清完全场即胜利。防线共 3 道，全破则失败。</p>
+                <p>守住农场篱笆门，闯过全部 8 关（一局约 5~7 分钟）。僵尸越往后越强，第 2、5 关有中场大波；第 8 关僵尸王携护卫队压境，清完全场即胜利。防线共 3 道，全破则失败。✨ 偶尔会出现金僵尸——跑得快但更脆，击杀爆 3 颗阳光；连击 8 次触发「狂热时刻」，植物射速 +50%、答题阳光 ×2！</p>
               </section>
               <section className="wf-glass rounded-2xl p-3.5">
                 <p className="flex items-center gap-1.5 font-bold mb-1"><PlushIcon name="sun" size={24} /> 答题得阳光</p>

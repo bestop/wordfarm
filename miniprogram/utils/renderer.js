@@ -902,6 +902,11 @@ class Renderer {
 
       // 5. 粒子效果（v6 修复 Task 7-B F4: 传动态 dt 替代硬编码 16）
       this._drawParticles(ctx, dt);
+
+      // 6. v121 狂热时刻暖色光晕 — 边缘暖橙渐隐 + 脉冲边框（不遮挡玩法区）
+      if (gameState && gameState.fever) {
+        try { this._drawFeverOverlay(ctx); } catch (e) { /* 光晕失败跳过 */ }
+      }
       // 渲染成功，重置错误计数
       // v6 修复 (Task 7-B F5): 删除暂停遮罩分支 — pause() 后 _cancelRaf 停循环，render 不再被调用，遮罩不可达；暂停 UI 已由 WXML pause-mask 实现
       this.renderErrorCount = 0;
@@ -913,6 +918,30 @@ class Renderer {
         this.onRenderFatal(err);
       }
     }
+  }
+
+  /**
+   * v121: 狂热时刻暖色光晕 — 四边暖橙渐隐 + 脉冲内边框
+   */
+  _drawFeverOverlay(ctx) {
+    const W = this.width, H = this.height;
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 180);
+    ctx.save();
+    const edge = Math.min(W, H) * 0.16;
+    const mk = (x0, y0, x1, y1) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, 'rgba(255,122,45,' + (0.30 + 0.14 * pulse).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,122,45,0)');
+      return g;
+    };
+    ctx.fillStyle = mk(0, 0, 0, edge); ctx.fillRect(0, 0, W, edge);
+    ctx.fillStyle = mk(0, H, 0, H - edge); ctx.fillRect(0, H - edge, W, edge);
+    ctx.fillStyle = mk(0, 0, edge, 0); ctx.fillRect(0, 0, edge, H);
+    ctx.fillStyle = mk(W, 0, W - edge, 0); ctx.fillRect(W - edge, 0, edge, H);
+    ctx.strokeStyle = 'rgba(255,160,40,' + (0.55 + 0.35 * pulse).toFixed(3) + ')';
+    ctx.lineWidth = 3 + 2 * pulse;
+    ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, W - ctx.lineWidth, H - ctx.lineWidth);
+    ctx.restore();
   }
 
   /**
@@ -1017,6 +1046,28 @@ class Renderer {
       }
     }
 
+    // v121 金僵尸金色光晕 — 精灵下层径向金光 + 脉冲金环，远处也可辨
+    if (zombie.golden && zombie.state !== 'dying') {
+      const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 160 + zombie.id);
+      ctx.save();
+      const halo = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.75);
+      halo.addColorStop(0, 'rgba(255,210,60,' + (0.42 + 0.18 * pulse).toFixed(3) + ')');
+      halo.addColorStop(0.65, 'rgba(255,180,30,0.20)');
+      halo.addColorStop(1, 'rgba(255,180,30,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.75, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,190,30,' + (0.65 + 0.30 * pulse).toFixed(3) + ')';
+      ctx.lineWidth = Math.max(2, r * 0.07);
+      ctx.setLineDash([r * 0.28, r * 0.18]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * (1.28 + 0.06 * pulse), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     // v114 毛绒双帧离屏图（pose 随 wobble 交替摆臂迈步；体量与植物协调）
     const pose = zombie.state === 'dying' ? 0 : (Math.floor(zombie.wobble / 2.2) % 2 === 0 ? 0 : 1);
     const cached = this._getZombieSprite(zombie.type, pose);
@@ -1029,6 +1080,24 @@ class Renderer {
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // v121 金僵尸头顶标记 — 金币星徽上下浮动（击杀掉 3 阳光的奖励信号）
+    if (zombie.golden && zombie.state !== 'dying') {
+      const bob = Math.sin(Date.now() / 200 + zombie.id) * r * 0.10;
+      ctx.save();
+      ctx.translate(0, -r * 1.72 + bob);
+      ctx.fillStyle = '#FFC02E';
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = Math.max(1.5, r * 0.05);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      this._drawStarShape(ctx, 0, 0, r * 0.22, 5, 0.5);
+      ctx.fillStyle = '#FFF3C4';
+      ctx.fill();
+      ctx.restore();
     }
 
     // v79 啃食碎屑：嘴前（+y 朝向植物）溅出 3 枚植物碎屑（交替两档绿），

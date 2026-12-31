@@ -126,6 +126,14 @@
 .hud-combo.combo-active .hud-label,
 .hud-combo.combo-active .hud-value { color: #FFFFFF; text-shadow: 0 1rpx 0 rgba(200, 70, 10, 0.5); }
 .combo-fire { font-size: 22rpx; }
+/* v121: 狂热时刻 HUD — 金橙火焰果冻（比连击档更亮更烫） */
+.hud-combo.fever-active {
+  background: linear-gradient(180deg, #FFC02E 0%, #FF5E3A 100%);
+  border-color: #FFFFFF;
+  box-shadow: 0 3rpx 0 rgba(220, 70, 10, 0.55), 0 8rpx 16rpx rgba(255, 110, 30, 0.42), inset 0 2rpx 6rpx rgba(255, 255, 255, 0.7);
+}
+.hud-combo.fever-active .hud-label,
+.hud-combo.fever-active .hud-value { color: #FFFFFF; text-shadow: 0 1rpx 0 rgba(190, 60, 5, 0.55); }
 
 .lives-row { display: flex; gap: 5rpx; }
 .flower { font-size: 26rpx; line-height: 1; transition: transform 0.2s; }

@@ -15,24 +15,31 @@ let __zombieIdSeed = 1;
  * @param {number} [hpMult] - v31: 关卡血量倍率（ZombieSpawner.applyLevelRamp 计算，缺省 1）
  * @returns {Object} 僵尸对象
  */
-function createZombie(type, pathIndex, baseSpeed, hpMult) {
+function createZombie(type, pathIndex, baseSpeed, hpMult, opts) {
   const def = ZOMBIE_TYPES[type] || ZOMBIE_TYPES.bucket;
   const pathLen = pathManager.getPathLength(pathIndex) || 1;
+  // v121: 金僵尸 — 任意类型 6% 概率（opts.golden 可强制/禁用，供验证脚本）
+  const golden = opts && typeof opts.golden === 'boolean'
+    ? opts.golden
+    : Math.random() < ZOMBIE.GOLDEN.CHANCE;
   // v31: 血量 = baseHealth × 关卡倍率（Math.max 兜底：低关四舍五入不低于基础值）
-  const hp = Math.max(def.baseHealth, Math.round(def.baseHealth * (hpMult || 1)));
+  // v121: 金僵尸血量 ×0.85（更脆，至少 1）
+  let hp = Math.max(def.baseHealth, Math.round(def.baseHealth * (hpMult || 1)));
+  if (golden) hp = Math.max(1, Math.round(hp * ZOMBIE.GOLDEN.HP_MULT));
   return {
     id: __zombieIdSeed++,
     type: def.type,
-    name: def.name,
+    golden: golden,
+    name: golden ? '金色' + def.name : def.name,
     color: def.color,
     accentColor: def.accentColor,
     radius: def.radius,
     pathIndex: pathIndex,             // 车道
     progress: 0,                      // 路径进度 0~1（0=spawn顶 1=房子底）
-    speed: (baseSpeed * def.speedMultiplier) / pathLen,  // 归一化进度速度(1/s)
+    speed: (baseSpeed * def.speedMultiplier * (golden ? ZOMBIE.GOLDEN.SPEED_MULT : 1)) / pathLen,  // 归一化进度速度(1/s)，金僵尸 +25%
     health: hp,
     maxHealth: hp,
-    scoreReward: def.scoreReward,
+    scoreReward: golden ? def.scoreReward * 2 : def.scoreReward,  // v121: 金僵尸双倍分
     state: 'walking',                 // walking / eating / dying / dead / reached
     stateTimer: 0,                    // 状态计时(ms)
     hitFlash: 0,                      // 受击闪烁计时
@@ -78,7 +85,7 @@ class ZombiePool {
       radius: 0, pathIndex: 0, progress: 0, speed: 0, health: 0,
       maxHealth: 0, scoreReward: 0, state: 'walking', stateTimer: 0,
       hitFlash: 0, wobble: 0, spawnTime: 0, slowFactor: 1, slowTimer: 0,
-      boostMult: 1, boostTimer: 0, blockedBy: null, attackCooldown: 0, summonTimer: 0, active: false
+      boostMult: 1, boostTimer: 0, blockedBy: null, attackCooldown: 0, summonTimer: 0, golden: false, active: false
     };
   }
 
@@ -359,7 +366,7 @@ class ZombieManager {
     // v51: 终局大波队列 — launchFinalWave 填充, update 按节奏释放
     this._waveQueue = null;    // null=无大波; [{type, lane, hpMult}] 待入场
     this._waveTimer = 0;       // 下一只入场倒计时(ms)
-    // v60: 中场僵尸波队列 — 第 3/6 关开局压场（独立于终局大波, 不参与胜利判定）
+    // v60: 中场僵尸波队列 — 第 2/5 关开局压场（独立于终局大波, 不参与胜利判定）
     this._midWaveQueue = null; // null=无中场波; [{type, lane, hpMult}] 待入场
     this._midWaveTimer = 0;    // 中场波下一只入场倒计时(ms)
     // v6 修复 (Task 9 F2): pool 兜底强制释放时同步从 zombies 数组移除，

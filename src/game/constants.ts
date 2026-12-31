@@ -28,39 +28,39 @@ export const CORE_DIFFICULTY_KEYS: CoreDifficultyKey[] = ['primary', 'junior', '
 const CORE_DIFFICULTY_CONFIG: Record<CoreDifficultyKey, DifficultyConfig> = {
   primary: {
     key: 'primary', name: '小学', desc: '词汇简单 · 节奏轻快',
-    spawnInterval: 4200, baseSpeed: 28, maxZombies: 6, questionTimeLimit: 20000,
+    spawnInterval: 3800, baseSpeed: 28, maxZombies: 6, questionTimeLimit: 20000,
     difficultyWeights: { 1: 0.95, 2: 0.05, 3: 0 },
-    levelTime: 48000,
+    levelTime: 40000,
   },
   junior: {
     key: 'junior', name: '初中', desc: '词汇进阶 · 强度适中',
-    spawnInterval: 3200, baseSpeed: 38, maxZombies: 8, questionTimeLimit: 15000,
+    spawnInterval: 2900, baseSpeed: 38, maxZombies: 8, questionTimeLimit: 15000,
     difficultyWeights: { 1: 0.2, 2: 0.75, 3: 0.05 },
-    levelTime: 60000,
+    levelTime: 48000,
   },
   senior: {
     key: 'senior', name: '高中', desc: '词汇高阶 · 挑战满级',
-    spawnInterval: 2400, baseSpeed: 50, maxZombies: 10, questionTimeLimit: 10000,
+    spawnInterval: 2200, baseSpeed: 50, maxZombies: 10, questionTimeLimit: 10000,
     difficultyWeights: { 1: 0.05, 2: 0.25, 3: 0.7 },
-    levelTime: 72000,
+    levelTime: 58000,
   },
   ket: {
     key: 'ket', name: 'KET', desc: '剑桥 A2 Key · 考试专属词',
-    spawnInterval: 3600, baseSpeed: 33, maxZombies: 7, questionTimeLimit: 16000,
+    spawnInterval: 3250, baseSpeed: 33, maxZombies: 7, questionTimeLimit: 16000,
     difficultyWeights: { 1: 0.3, 2: 0.3, 4: 0.4 },
-    levelTime: 54000,
+    levelTime: 44000,
   },
   pet: {
     key: 'pet', name: 'PET', desc: '剑桥 B1 Preliminary · 考试专属词',
-    spawnInterval: 2800, baseSpeed: 44, maxZombies: 9, questionTimeLimit: 12000,
+    spawnInterval: 2550, baseSpeed: 44, maxZombies: 9, questionTimeLimit: 12000,
     difficultyWeights: { 2: 0.3, 3: 0.2, 5: 0.5 },
-    levelTime: 66000,
+    levelTime: 53000,
   },
   custom: {
     key: 'custom', name: '自定义', desc: '导入词库 · 专属题库',
-    spawnInterval: 4200, baseSpeed: 28, maxZombies: 6, questionTimeLimit: 20000,
+    spawnInterval: 3800, baseSpeed: 28, maxZombies: 6, questionTimeLimit: 20000,
     difficultyWeights: { 1: 0.6, 2: 0.3, 3: 0.1 },
-    levelTime: 60000, // 实际按词库平均难度插值 48~72s（engine 内计算）
+    levelTime: 48000, // 实际按词库平均难度插值 40~58s（engine 内计算）
   },
 }
 
@@ -69,12 +69,12 @@ const CORE_DIFFICULTY_CONFIG: Record<CoreDifficultyKey, DifficultyConfig> = {
 //   一~三年级温和（承袭 primary 曲线），四~六年级渐进提速，六年级为小学系顶档（仍低于 junior）。
 // difficultyWeights 仅含 {1,2}（教材池词条难度只有基础/进阶两档，quizEngine 按权重过滤）。
 const TEXTBOOK_GRADE_PARAMS: Record<number, Omit<DifficultyConfig, 'key' | 'name' | 'desc'>> = {
-  1: { spawnInterval: 4200, baseSpeed: 28, maxZombies: 6, questionTimeLimit: 20000, difficultyWeights: { 1: 1 }, levelTime: 48000 },
-  2: { spawnInterval: 4100, baseSpeed: 29, maxZombies: 6, questionTimeLimit: 20000, difficultyWeights: { 1: 1 }, levelTime: 50000 },
-  3: { spawnInterval: 4000, baseSpeed: 30, maxZombies: 6, questionTimeLimit: 18000, difficultyWeights: { 1: 1 }, levelTime: 52000 },
-  4: { spawnInterval: 3800, baseSpeed: 32, maxZombies: 7, questionTimeLimit: 17000, difficultyWeights: { 1: 0.75, 2: 0.25 }, levelTime: 54000 },
-  5: { spawnInterval: 3600, baseSpeed: 33, maxZombies: 7, questionTimeLimit: 16000, difficultyWeights: { 1: 0.65, 2: 0.35 }, levelTime: 56000 },
-  6: { spawnInterval: 3400, baseSpeed: 34, maxZombies: 7, questionTimeLimit: 15000, difficultyWeights: { 1: 0.55, 2: 0.45 }, levelTime: 58000 },
+  1: { spawnInterval: 3800, baseSpeed: 28, maxZombies: 6, questionTimeLimit: 20000, difficultyWeights: { 1: 1 }, levelTime: 40000 },
+  2: { spawnInterval: 3700, baseSpeed: 29, maxZombies: 6, questionTimeLimit: 20000, difficultyWeights: { 1: 1 }, levelTime: 42000 },
+  3: { spawnInterval: 3600, baseSpeed: 30, maxZombies: 6, questionTimeLimit: 18000, difficultyWeights: { 1: 1 }, levelTime: 43000 },
+  4: { spawnInterval: 3450, baseSpeed: 32, maxZombies: 7, questionTimeLimit: 17000, difficultyWeights: { 1: 0.75, 2: 0.25 }, levelTime: 45000 },
+  5: { spawnInterval: 3250, baseSpeed: 33, maxZombies: 7, questionTimeLimit: 16000, difficultyWeights: { 1: 0.65, 2: 0.35 }, levelTime: 47000 },
+  6: { spawnInterval: 3100, baseSpeed: 34, maxZombies: 7, questionTimeLimit: 15000, difficultyWeights: { 1: 0.55, 2: 0.45 }, levelTime: 48000 },
 }
 
 // 教材档僵尸类型权重（king 不进常规生成；同级上/下册一致，六年级逼近 junior）
@@ -178,18 +178,18 @@ export const LIVES = {
   MAX: 3,
 }
 
-// ============ 关卡推进（混合模式, v51；v90 同步小程序 v60 中场波） ============
+// ============ 关卡推进（v121 短局节奏: 8 关 × 40~58s/关 ≈ 一局 5~7 分钟） ============
 export const LEVEL = {
-  TIME_PER_LEVEL: 60000,
-  LEVEL_TIME_EASY: 48000,
-  LEVEL_TIME_HARD: 72000,
-  MAX_LEVEL: 10,
+  TIME_PER_LEVEL: 48000,
+  LEVEL_TIME_EASY: 40000,
+  LEVEL_TIME_HARD: 58000,
+  MAX_LEVEL: 8,
   FINAL_CLEAR_GRACE_MS: 1500,
-  KING_WAVE_ESCORTS: 9,
+  KING_WAVE_ESCORTS: 7,
   KING_WAVE_STAGGER_MS: 400,
-  // v90 同步小程序 v60: 中场僵尸波 — 第 3/6 关开局各来一波迷你波（4 只快速入场），给长局制造节奏起伏;
-  //   独立于终局大波, 不参与胜利判定（与小程序 LEVEL.MID_WAVES 逐值一致）
-  MID_WAVES: [3, 6],           // 触发关卡
+  // 中场僵尸波 — 第 2/5 关开局各来一波迷你波（4 只快速入场），给短局制造节奏起伏;
+  //   独立于终局大波, 不参与胜利判定
+  MID_WAVES: [2, 5],           // 触发关卡
   MID_WAVE_SIZE: 4,            // 每波僵尸数
   MID_WAVE_WARN_MS: 1500,      // 预警时长(ms)：banner 后 ~1.5s 僵尸才入场
   MID_WAVE_STAGGER_MS: 550,    // 波内入场间隔(ms)
@@ -347,7 +347,7 @@ export const SUNLIGHT = {
 export const ZOMBIE = {
   DYING_DURATION_MS: 400,
   SPAWN_INTERVAL_MIN_MS: 1200,
-  SPAWN_INTERVAL_DEFAULT_MS: 3200,
+  SPAWN_INTERVAL_DEFAULT_MS: 2900,
   BASE_SPEED_DEFAULT: 38,
   MAX_ZOMBIES_DEFAULT: 8,
   OVERSHOOT_MULT: 2.5,
@@ -365,6 +365,28 @@ export const ZOMBIE = {
   // 速度归一化参考路径长(px)：progress/s = baseSpeed / SPEED_PATH_REF
   // 小程序竖屏路径约 800px，baseSpeed 38 → 21s 走完全程；网页横屏等比换算
   SPEED_PATH_REF: 800,
+}
+
+// ============ 金僵尸（v121 趣味事件） ============
+// 任意类型以 CHANCE 概率变异为金色变体: 跑得更快但更脆, 击杀爆 3 颗阳光 —
+//   制造「快打那只金色的！」的优先目标时刻; 期望一局(约 70 只)出 4 只左右
+export const GOLDEN = {
+  CHANCE: 0.06,
+  SPEED_MULT: 1.25,
+  HEALTH_MULT: 0.85,
+  SUN_ORBS: 3,      // 击杀掉落阳光球数
+  SUN_VALUE: 25,    // 每颗面值（合计 75）
+  SCORE_BONUS: 50,  // 额外分数（浮字反馈）
+}
+
+// ============ 狂热时刻 Fever（v121 趣味事件） ============
+// 连击达 COMBO 触发 DURATION_MS 狂热: 植物射速 ×FIRE_RATE_MULT、答题阳光 ×SUN_MULT;
+//   狂热中不重复触发, 结束后须连击断开再爬到 COMBO 才可再触发（防常驻）
+export const FEVER = {
+  COMBO: 8,
+  DURATION_MS: 8000,
+  FIRE_RATE_MULT: 1.5,
+  SUN_MULT: 2,
 }
 
 // ============ 植物通用参数（v90 同步小程序 v66 铲子回收比例） ============

@@ -28,6 +28,16 @@ export default function Hud({ snap, onPause }: Props) {
         <span className="font-bold text-[#5D4037] tabular-nums">{snap.score.toLocaleString()}</span>
       </div>
 
+      {/* v121 狂热时刻状态 */}
+      {snap.feverActive && (
+        <div className="wf-glass-chip flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFE0B2]/80 animate-pulse" title="狂热时刻：射速+50%，答题阳光×2">
+          <span className="text-base" aria-hidden>🔥</span>
+          <span className="font-black text-[#E65100] tabular-nums">
+            狂热 {(snap.feverRemainMs / 1000).toFixed(1)}s · 阳光×2
+          </span>
+        </div>
+      )}
+
       {/* 连击 */}
       {snap.combo >= 2 && (
         <div className="wf-glass-chip flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FDE0E6]/70 animate-pulse" title="连击">

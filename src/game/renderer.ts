@@ -931,6 +931,27 @@ function drawZombie(ctx: Ctx2D, z: EngineZombie, x: number, y: number, t: number
     }
   }
 
+  // v121 金僵尸: 金色光晕 + 环绕闪光（精灵之下, 明显区别于普通僵尸）
+  if (z.golden && z.state !== 'dying') {
+    const pulse = 0.75 + Math.sin(t * 0.008 + z.wobbleSeed) * 0.25
+    const halo = ctx.createRadialGradient(0, -r * 0.1, r * 0.3, 0, -r * 0.1, r * 1.55)
+    halo.addColorStop(0, `rgba(255,215,64,${0.5 * pulse})`)
+    halo.addColorStop(0.6, `rgba(255,193,7,${0.28 * pulse})`)
+    halo.addColorStop(1, 'rgba(255,193,7,0)')
+    ctx.fillStyle = halo
+    ctx.beginPath()
+    ctx.arc(0, -r * 0.1, r * 1.55, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#FFE082'
+    for (let i = 0; i < 6; i++) {
+      const a = t * 0.003 + (Math.PI * 2 * i) / 6 + z.wobbleSeed
+      const sx = Math.cos(a) * r * 0.95
+      const sy = -r * 0.1 + Math.sin(a) * r * 1.05
+      starShape(ctx, sx, sy, r * 0.13, 4, 0.35)
+      ctx.fill()
+    }
+  }
+
   // 离屏精灵贴图（行走双帧交替：摆臂 + 迈步）
   const pose = (Math.floor((z.wobble + z.wobbleSeed) / (Math.PI / 2)) % 2) as 0 | 1
   const spr = getZombieSprite(z.type, dpr, z.state === 'walking' ? pose : 0)
@@ -941,6 +962,38 @@ function drawZombie(ctx: Ctx2D, z: EngineZombie, x: number, y: number, t: number
     ctx.beginPath()
     ctx.arc(0, 0, r, 0, Math.PI * 2)
     ctx.fill()
+  }
+
+  // v121 金僵尸: 头顶小皇冠标记（随颠簸, 一眼可辨的优先目标）
+  if (z.golden && z.state !== 'dying') {
+    const cw2 = r * 0.62
+    const ch2 = r * 0.42
+    const cyTop = -targetH * 0.56
+    ctx.save()
+    ctx.translate(0, cyTop)
+    ctx.rotate(Math.sin(t * 0.006 + z.wobbleSeed) * 0.08)
+    ctx.beginPath()
+    ctx.moveTo(-cw2 / 2, 0)
+    ctx.lineTo(-cw2 / 2, -ch2 * 0.75)
+    ctx.lineTo(-cw2 * 0.22, -ch2 * 0.3)
+    ctx.lineTo(0, -ch2)
+    ctx.lineTo(cw2 * 0.22, -ch2 * 0.3)
+    ctx.lineTo(cw2 / 2, -ch2 * 0.75)
+    ctx.lineTo(cw2 / 2, 0)
+    ctx.closePath()
+    const cg = ctx.createLinearGradient(0, -ch2, 0, 0)
+    cg.addColorStop(0, '#FFE082')
+    cg.addColorStop(1, '#F9A825')
+    ctx.fillStyle = cg
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(190,125,25,0.8)'
+    ctx.lineWidth = Math.max(1, r * 0.035)
+    ctx.stroke()
+    ctx.fillStyle = '#E91E63'
+    ctx.beginPath()
+    ctx.arc(0, -ch2 * 0.32, r * 0.07, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
   }
   ctx.restore()
 
@@ -1326,6 +1379,19 @@ export function render(ctx: CanvasRenderingContext2D, engine: GameEngine, dpr: n
     }
     ctx.globalAlpha = 1
     ctx.textAlign = 'start'
+
+    // v121 狂热时刻: 全屏暖色光晕（边缘暖橙渐晕 + 呼吸脉动, 不遮挡战场中心）
+    if (engine.feverTimer > 0) {
+      const pulse = 0.16 + Math.sin(t * 0.01) * 0.05
+      const vg = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.32, cw / 2, ch / 2, Math.max(cw, ch) * 0.72)
+      vg.addColorStop(0, 'rgba(255,150,40,0)')
+      vg.addColorStop(1, `rgba(255,110,30,${pulse + 0.14})`)
+      ctx.fillStyle = vg
+      ctx.fillRect(0, 0, cw, ch)
+      ctx.strokeStyle = `rgba(255,150,40,${pulse + 0.35})`
+      ctx.lineWidth = 5
+      ctx.strokeRect(2.5, 2.5, cw - 5, ch - 5)
+    }
 
     // 关卡横幅
     drawBanner(ctx, engine, cw, ch)
