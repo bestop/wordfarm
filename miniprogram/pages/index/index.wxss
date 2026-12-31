@@ -1670,3 +1670,19 @@
 .nav-title { transform: translateY(52rpx); }
 .main-view { gap: 18rpx; padding-top: 48rpx; }
 .diff-pills { margin-top: 10rpx; }
+
+/* v124 标题放大 + 上方阳光徽章图案 */
+.nav-title { padding: 16rpx 68rpx; }
+.nav-title-text { font-size: 60rpx; letter-spacing: 10rpx; }
+.nav-title-sun {
+  position: absolute;
+  top: -42rpx;
+  left: 50%;
+  width: 80rpx;
+  height: 80rpx;
+  margin-left: -40rpx;
+  z-index: 2;
+  filter: drop-shadow(0 6rpx 10rpx rgba(232, 137, 27, 0.35));
+}
+.candy-bead--l { left: 24rpx; }
+.candy-bead--r { right: 24rpx; }
