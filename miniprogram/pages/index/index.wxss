@@ -1647,3 +1647,21 @@
   padding: 18rpx 24rpx 17rpx;
 }
 .ac-body { gap: 16rpx; }
+
+/* ============================================================
+   v122 板块上下向中间靠拢：主区垂直居中 + 间距再收 + 横幅定高不再撑满
+   ============================================================ */
+.main-view {
+  justify-content: center;
+  gap: 14rpx;
+  padding: 36rpx 30rpx 20rpx;
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
+}
+.hero-banner {
+  flex: 0 1 auto;
+  height: 318rpx;
+  min-height: 252rpx;
+  max-height: 336rpx;
+}
+.diff-pills { margin-top: 6rpx; }
+.adventure-card { flex: 0 1 auto; }
