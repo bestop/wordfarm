@@ -86,16 +86,16 @@ export const TEXTBOOK_META: TextbookBankMeta[] = [
     { key: 'pep4b', name: '人教版PEP四年级下册', short: 'PEP四下', desc: 'PEP教材·三年级起点', edition: 'pep' as TextbookEditionKey, grade: 4, vol: 'down' as 'up' | 'down', color: '#7CC8FA', count: 81 },
     { key: 'pep5b', name: '人教版PEP五年级下册', short: 'PEP五下', desc: 'PEP教材·三年级起点', edition: 'pep' as TextbookEditionKey, grade: 5, vol: 'down' as 'up' | 'down', color: '#7CC8FA', count: 76 },
     { key: 'pep6b', name: '人教版PEP六年级下册', short: 'PEP六下', desc: 'PEP教材·三年级起点', edition: 'pep' as TextbookEditionKey, grade: 6, vol: 'down' as 'up' | 'down', color: '#7CC8FA', count: 63 },
-    { key: 'sh1', name: '沪教版一年级上册', short: '沪教一上', desc: '牛津上海本地版·五四制', edition: 'sh' as TextbookEditionKey, grade: 1, vol: 'up' as 'up' | 'down', color: '#C79BF2', count: 82 },
-    { key: 'sh2', name: '沪教版二年级上册', short: '沪教二上', desc: '牛津上海本地版·五四制', edition: 'sh' as TextbookEditionKey, grade: 2, vol: 'up' as 'up' | 'down', color: '#C79BF2', count: 82 },
-    { key: 'sh3', name: '沪教版三年级上册', short: '沪教三上', desc: '牛津上海本地版·五四制', edition: 'sh' as TextbookEditionKey, grade: 3, vol: 'up' as 'up' | 'down', color: '#C79BF2', count: 108 },
-    { key: 'sh4', name: '沪教版四年级上册', short: '沪教四上', desc: '牛津上海本地版·五四制', edition: 'sh' as TextbookEditionKey, grade: 4, vol: 'up' as 'up' | 'down', color: '#C79BF2', count: 156 },
-    { key: 'sh5', name: '沪教版五年级上册', short: '沪教五上', desc: '牛津上海本地版·五四制', edition: 'sh' as TextbookEditionKey, grade: 5, vol: 'up' as 'up' | 'down', color: '#C79BF2', count: 150 },
-    { key: 'sh1b', name: '沪教版一年级下册', short: '沪教一下', desc: '牛津上海本地版·五四制', edition: 'sh' as TextbookEditionKey, grade: 1, vol: 'down' as 'up' | 'down', color: '#C79BF2', count: 123 },
-    { key: 'sh2b', name: '沪教版二年级下册', short: '沪教二下', desc: '牛津上海本地版·五四制', edition: 'sh' as TextbookEditionKey, grade: 2, vol: 'down' as 'up' | 'down', color: '#C79BF2', count: 85 },
-    { key: 'sh3b', name: '沪教版三年级下册', short: '沪教三下', desc: '牛津上海本地版·五四制', edition: 'sh' as TextbookEditionKey, grade: 3, vol: 'down' as 'up' | 'down', color: '#C79BF2', count: 65 },
-    { key: 'sh4b', name: '沪教版四年级下册', short: '沪教四下', desc: '牛津上海本地版·五四制', edition: 'sh' as TextbookEditionKey, grade: 4, vol: 'down' as 'up' | 'down', color: '#C79BF2', count: 112 },
-    { key: 'sh5b', name: '沪教版五年级下册', short: '沪教五下', desc: '牛津上海本地版·五四制', edition: 'sh' as TextbookEditionKey, grade: 5, vol: 'down' as 'up' | 'down', color: '#C79BF2', count: 169 },
+    { key: 'sh1', name: '沪教版一年级上册', short: '沪教一上', desc: '2024新版·五四制·10单元', edition: 'sh' as TextbookEditionKey, grade: 1, vol: 'up' as 'up' | 'down', color: '#C79BF2', count: 59 },
+    { key: 'sh2', name: '沪教版二年级上册', short: '沪教二上', desc: '2024新版·五四制·10单元', edition: 'sh' as TextbookEditionKey, grade: 2, vol: 'up' as 'up' | 'down', color: '#C79BF2', count: 41 },
+    { key: 'sh3', name: '沪教版三年级上册', short: '沪教三上', desc: '2024新版·五四制·10单元', edition: 'sh' as TextbookEditionKey, grade: 3, vol: 'up' as 'up' | 'down', color: '#C79BF2', count: 129 },
+    { key: 'sh4', name: '沪教版四年级上册', short: '沪教四上', desc: '2024新版·五四制·10单元', edition: 'sh' as TextbookEditionKey, grade: 4, vol: 'up' as 'up' | 'down', color: '#C79BF2', count: 99 },
+    { key: 'sh5', name: '沪教版五年级上册', short: '沪教五上', desc: '2024新版·五四制·10单元', edition: 'sh' as TextbookEditionKey, grade: 5, vol: 'up' as 'up' | 'down', color: '#C79BF2', count: 102 },
+    { key: 'sh1b', name: '沪教版一年级下册', short: '沪教一下', desc: '2024新版·五四制·10单元', edition: 'sh' as TextbookEditionKey, grade: 1, vol: 'down' as 'up' | 'down', color: '#C79BF2', count: 61 },
+    { key: 'sh2b', name: '沪教版二年级下册', short: '沪教二下', desc: '2024新版·五四制·10单元', edition: 'sh' as TextbookEditionKey, grade: 2, vol: 'down' as 'up' | 'down', color: '#C79BF2', count: 40 },
+    { key: 'sh3b', name: '沪教版三年级下册', short: '沪教三下', desc: '旧版保留·新版词表待出版核对', edition: 'sh' as TextbookEditionKey, grade: 3, vol: 'down' as 'up' | 'down', color: '#C79BF2', count: 64 },
+    { key: 'sh4b', name: '沪教版四年级下册', short: '沪教四下', desc: '旧版保留·新版词表待出版核对', edition: 'sh' as TextbookEditionKey, grade: 4, vol: 'down' as 'up' | 'down', color: '#C79BF2', count: 108 },
+    { key: 'sh5b', name: '沪教版五年级下册', short: '沪教五下', desc: '旧版保留·新版词表待出版核对', edition: 'sh' as TextbookEditionKey, grade: 5, vol: 'down' as 'up' | 'down', color: '#C79BF2', count: 164 },
 ]
 
 export interface TextbookEdition {
@@ -151,7 +151,7 @@ export function findTextbookMeta(key: string): TextbookBankMeta | null {
 export const WORD_BANK_STATS = {
   basic: 1274,
   exam: 679,
-  textbook: 3015,
+  textbook: 2750,
   textbookBanks: 34,
-  total: 4968,
+  total: 4703,
 }

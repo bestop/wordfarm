@@ -24,7 +24,7 @@ describe('词库按需加载', () => {
       total += bank.length
     }
     expect(total).toBe(WORD_BANK_STATS.textbook)
-    expect(WORD_BANK_STATS.total).toBe(4968)
+    expect(WORD_BANK_STATS.total).toBe(4703)
   })
 
   test('未知档位回退基础库', async () => {

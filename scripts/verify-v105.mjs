@@ -32,7 +32,7 @@ for (const meta of TEXTBOOK_META) {
 }
 assert(allMatch, `34 档实际词数与元数据 count 全部一致`)
 assert(textbookTotal === WORD_BANK_STATS.textbook, `教材总词数 ${textbookTotal}`)
-assert(WORD_BANK_STATS.total === 4968, `全库总词数 ${WORD_BANK_STATS.total}`)
+assert(WORD_BANK_STATS.total === 4703, `全库总词数 ${WORD_BANK_STATS.total}`)
 
 console.log('\n[3] 回退与自定义')
 const fallback = await resolveWordBank('unknown-key')
