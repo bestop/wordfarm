@@ -1686,3 +1686,7 @@
 }
 .candy-bead--l { left: 24rpx; }
 .candy-bead--r { right: 24rpx; }
+
+/* v125 去阳光图案 + 标题再下移 */
+.nav-title { transform: translateY(72rpx); }
+.main-view { padding-top: 62rpx; }

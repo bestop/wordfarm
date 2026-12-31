@@ -118,7 +118,6 @@
   >
     <view class="nav-bar-inner" style="height: {{navBarHeight}}px; padding: 0 20rpx;">
       <view class="nav-title">
-        <image wx:if="{{plushIcons.sun}}" class="nav-title-sun" src="{{plushIcons.sun}}" mode="aspectFit" />
         <view class="candy-bead candy-bead--l"></view>
         <text class="nav-title-text">单词农场</text>
         <view class="candy-bead candy-bead--r"></view>
