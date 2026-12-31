@@ -1665,3 +1665,8 @@
 }
 .diff-pills { margin-top: 6rpx; }
 .adventure-card { flex: 0 1 auto; }
+
+/* v123 标题再下移 + 板块间距稍加 */
+.nav-title { transform: translateY(52rpx); }
+.main-view { gap: 18rpx; padding-top: 48rpx; }
+.diff-pills { margin-top: 10rpx; }
