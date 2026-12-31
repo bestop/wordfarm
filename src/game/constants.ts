@@ -470,11 +470,11 @@ export const QUIZ = {
 
 // ============ 题目类型（按权重抽题） ============
 export const QUESTION_TYPES = {
-  EN_TO_ZH: { key: 'en2zh' as const, label: '选出对应的中文释义', weight: 0.35 },
-  ZH_TO_EN: { key: 'zh2en' as const, label: '选出对应的英文单词', weight: 0.25 },
+  EN_TO_ZH: { key: 'en2zh' as const, label: '选出对应的中文释义', weight: 0.43 },
+  ZH_TO_EN: { key: 'zh2en' as const, label: '选出对应的英文单词', weight: 0.30 },
   WORD_TO_PHO: { key: 'word2pho' as const, label: '选出正确的音标', weight: 0.15 },
-  // v106: 字母块拼写（产出型练习，不再全是四选一识别）
-  SPELL: { key: 'spell' as const, label: '点字母块拼出这个单词', weight: 0.25 },
+  // v106: 字母块拼写（产出型练习）；2026-12-31 权重 25%→12%（拼写耗时，出少些）
+  SPELL: { key: 'spell' as const, label: '点字母块拼出这个单词', weight: 0.12 },
 }
 export type QuestionTypeKey = 'en2zh' | 'zh2en' | 'word2pho' | 'spell'
 

@@ -1,7 +1,7 @@
 // utils/quizManager.js - 答题系统管理器
 // 负责: 题目选取、选项生成、答题判定、计分、连击、阳光奖励
 // 支持四种题型: en2zh(英→中) / zh2en(中→英) / word2pho(词→音标) / spell(字母块拼写)
-// 同步网页版学习功能: 错词 Leitner 复现（35% 抽到期词）+ 拼写题型（25% 权重，
+// 同步网页版学习功能: 错词 Leitner 复现（35% 抽到期词）+ 拼写题型（12% 权重，
 // 限时 +10s 由 game.js 按 question.timeBonusMs 延长 deadline），结算统一 recordAnswer。
 
 const { SCORING, QUESTION_TYPES, SUNLIGHT } = require('./constants.js');
@@ -10,7 +10,7 @@ const wordStats = require('./wordStats.js');
 /** 错词复现概率（与 web QUIZ.REVIEW_CHANCE 一致） */
 const REVIEW_CHANCE = 0.35;
 /** 题型权重（与 web 对齐；constants.js 的 QUESTION_TYPES 暂无 spell，此处本地覆盖） */
-const QUESTION_WEIGHTS = { en2zh: 0.35, zh2en: 0.25, word2pho: 0.15, spell: 0.25 };
+const QUESTION_WEIGHTS = { en2zh: 0.43, zh2en: 0.30, word2pho: 0.15, spell: 0.12 };
 const SPELL = { MIN_LEN: 3, MAX_LEN: 10, DISTRACTOR_LETTERS: 3, TIME_BONUS_MS: 10000 };
 const SPELL_LABEL = '点字母块拼出这个单词';
 
@@ -160,7 +160,7 @@ class QuizManager {
    */
   _rollQuestionType() {
     // v91: 改走 _pickWeighted 归一化（浮点尾差时不再固定兜底 en2zh）
-    // 权重与 web 对齐（含 spell 25%），本地表覆盖 constants 旧三题型权重
+    // 权重与 web 对齐（含 spell 12%），本地表覆盖 constants 旧三题型权重
     return _pickWeighted(QUESTION_WEIGHTS) || 'en2zh';
   }
 

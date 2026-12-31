@@ -60,8 +60,8 @@ describe('引擎答题流程', () => {
 
   test('拼写题限时比选择题多 10 秒', () => {
     const eng = makeEngine()
-    // 推进到拼写题（权重 25%，50 题内几乎必出）
-    for (let i = 0; i < 50 && eng.quiz.getCurrent()!.type !== 'spell'; i++) {
+    // 推进到拼写题（权重 12%，80 题内几乎必出）
+    for (let i = 0; i < 80 && eng.quiz.getCurrent()!.type !== 'spell'; i++) {
       answerCurrent(eng, true)
     }
     expect(eng.quiz.getCurrent()!.type).toBe('spell')
