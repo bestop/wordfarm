@@ -547,26 +547,88 @@ class Renderer {
     this._drawFence(ctx);
   }
 
-  /** 顶部树篱 + 苹果点缀 */
+  /** 顶部树篱：双层错落毛绒灌木 + 每车道拱形洞口（僵尸从灌木里钻出） */
   _drawHedge(ctx, baseY) {
     const W = this.width;
     const rand = this._seededRand(777);
-    for (let x = -16; x < W + 24; x += 46) {
-      const r = 26 + rand() * 10;
-      const cy = baseY - r * 0.35 + rand() * 6;
-      const g = ctx.createRadialGradient(x - r * 0.3, cy - r * 0.4, 2, x, cy, r * 1.25);
-      g.addColorStop(0, '#A8DC8E');
-      g.addColorStop(0.65, '#7FC465');
-      g.addColorStop(1, '#5FA34E');
+    const b = pathManager.getGridBounds();
+    const cs = pathManager.getCellSize();
+    const laneCx = [];
+    for (let i = 0; i < GRID.ROWS; i++) laneCx.push(b.left + cs.w * (i + 0.5));
+    const holeW = Math.min(cs.w * 0.54, 66);
+    const holeH = 48;
+    const darkPal = { light: '#8FCB74', mid: '#5FA34E', dark: '#40763A', stitch: '#35632F' };
+    const lightPal = { light: '#C4ECA4', mid: '#8FD06B', dark: '#63AC4E', stitch: '#4E8A3E' };
+    const ball = (x, y, r, pal) => {
+      if (plush && plush.plushBall) {
+        if (plush.plushSeed) plush.plushSeed(1000 + Math.round(x * 3 + y));
+        plush.plushBall(ctx, x, y, r, r * 0.92, pal, { fur: r * 0.16 });
+      } else {
+        const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.4, 2, x, y, r * 1.25);
+        g.addColorStop(0, pal.light); g.addColorStop(0.65, pal.mid); g.addColorStop(1, pal.dark);
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+    };
+    // 地面柔影
+    ctx.fillStyle = 'rgba(70,120,55,0.20)';
+    ctx.beginPath();
+    ctx.ellipse(W / 2, baseY + 10, W * 0.52, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 后层：深绿高灌木球
+    for (let x = -18; x < W + 26; x += 42) {
+      const r = 30 + rand() * 9;
+      ball(x + (rand() - 0.5) * 8, baseY - 24 + rand() * 6, r, darkPal);
+    }
+    // 每车道洞口（深绿拱形 + 洞口土路微光，柔和不吓人）
+    for (const cx of laneCx) {
+      const x0 = cx - holeW / 2, yBot = baseY + 12, yTop = yBot - holeH;
+      const g = ctx.createLinearGradient(0, yTop, 0, yBot);
+      g.addColorStop(0, '#386E42'); g.addColorStop(0.7, '#2C5A34'); g.addColorStop(1, '#4A7040');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(x, cy, r, 0, Math.PI * 2);
+      ctx.moveTo(x0, yBot);
+      ctx.lineTo(x0, yTop + holeW / 2);
+      ctx.arc(cx, yTop + holeW / 2, holeW / 2, Math.PI, 0);
+      ctx.lineTo(x0 + holeW, yBot);
+      ctx.closePath(); ctx.fill();
+      // 洞内土路微光（暗示通道）
+      ctx.fillStyle = 'rgba(220,190,142,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(cx, yBot - 3, holeW * 0.34, 5, 0, 0, Math.PI * 2);
       ctx.fill();
-      if (rand() > 0.72) {
-        ctx.fillStyle = rand() > 0.5 ? '#F48FB1' : '#FFF59D';
-        ctx.beginPath();
-        ctx.arc(x + (rand() - 0.5) * r, cy - rand() * r * 0.5, 2.4, 0, Math.PI * 2);
-        ctx.fill();
+      // 洞口边缘叶簇（框住拱门）
+      const rim = [[-0.52, 0.72, 12], [-0.55, 0.38, 13], [-0.42, 0.08, 12], [0, -0.06, 13],
+                   [0.42, 0.08, 12], [0.55, 0.38, 13], [0.52, 0.72, 12]];
+      for (const [fx, fy, r] of rim) {
+        ball(cx + fx * holeW, yTop + fy * holeH, r, lightPal);
+      }
+    }
+    // 前层：浅绿低灌木球（避开洞口中心）
+    for (let x = -6; x < W + 20; x += 40) {
+      const bx = x + (rand() - 0.5) * 8;
+      if (laneCx.some(cx => Math.abs(bx - cx) < holeW * 0.66)) continue;
+      const r = 21 + rand() * 7;
+      const by = baseY - 4 + rand() * 5;
+      ball(bx, by, r, lightPal);
+      // 点缀：小花 / 浆果 / 嫩叶高光（克制）
+      const roll = rand();
+      if (roll > 0.78) {
+        ctx.fillStyle = rand() > 0.5 ? '#F8BBD0' : '#FFF59D';
+        const fx = bx + (rand() - 0.5) * r, fy = by - r * (0.3 + rand() * 0.4);
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2;
+          ctx.beginPath(); ctx.arc(fx + Math.cos(a) * 3, fy + Math.sin(a) * 3, 2.1, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#FFB300';
+        ctx.beginPath(); ctx.arc(fx, fy, 1.7, 0, Math.PI * 2); ctx.fill();
+      } else if (roll > 0.62) {
+        ctx.fillStyle = '#EF5350';
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          ctx.arc(bx + (rand() - 0.5) * r * 1.1, by - rand() * r * 0.6, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
   }

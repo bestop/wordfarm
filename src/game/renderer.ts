@@ -264,17 +264,14 @@ function buildBackground(engine: GameEngine, dpr: number) {
   }
 
   // ---- 树篱 + 圆树（顶边远景，压住草坪上沿）----
+  const hedgeDarkPal = { light: '#8FCB74', mid: '#5FA34E', dark: '#40763A', stitch: '#35632F' }
+  const hedgeLightPal = { light: '#C4ECA4', mid: '#8FD06B', dark: '#63AC4E', stitch: '#4E8A3E' }
   const bush = (bx: number, by: number, br: number, dark: boolean) => {
-    ctx.fillStyle = dark ? C.hedgeDark : C.hedgeLight
+    const pal = dark ? hedgeDarkPal : hedgeLightPal
+    plushSeed(2000 + Math.round(bx * 3 + by))
     for (const [ox, oy, orr] of [[-0.55, 0.12, 0.62], [0, -0.18, 0.78], [0.55, 0.12, 0.62], [0, 0.22, 0.7]] as const) {
-      ctx.beginPath()
-      ctx.arc(bx + ox * br, by + oy * br, orr * br, 0, Math.PI * 2)
-      ctx.fill()
+      plushBall(ctx, bx + ox * br, by + oy * br, orr * br, orr * br * 0.92, pal, { fur: br * 0.1 })
     }
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'
-    ctx.beginPath()
-    ctx.ellipse(bx - br * 0.25, by - br * 0.42, br * 0.42, br * 0.2, -0.4, 0, Math.PI * 2)
-    ctx.fill()
   }
   for (let x = left + 20; x < W - 6; x += 44 + rand() * 30) {
     bush(x, top + 4 + rand() * 9, 17 + rand() * 13, rand() > 0.5)
@@ -393,6 +390,72 @@ function buildBackground(engine: GameEngine, dpr: number) {
     ctx.beginPath()
     ctx.arc(bx, by - 2, 2.8, 0, Math.PI * 2)
     ctx.fill()
+  }
+
+  // ---- 右侧土路入口灌木丛（每车道洞口，僵尸从灌木里钻出）----
+  for (let lane = 0; lane < GRID.ROWS; lane++) {
+    const laneTop = top + lane * cellH
+    const laneBot = laneTop + cellH
+    const holeW = Math.min(cellW * 0.42, 58)
+    const holeH = Math.min(cellH * 0.78, 96)
+    const cx = left + width - holeW * 0.32
+    const yBot = laneBot - 3
+    const yTop = yBot - holeH
+    // 地面柔影
+    ctx.fillStyle = 'rgba(70,120,55,0.20)'
+    ctx.beginPath()
+    ctx.ellipse(cx - 6, yBot + 3, holeW * 0.85, 7, 0, 0, Math.PI * 2)
+    ctx.fill()
+    // 后层深绿大球（洞口背后，半出画）
+    plushSeed(3000 + lane * 17)
+    plushBall(ctx, cx + holeW * 0.42, yTop + holeH * 0.34, holeW * 0.62, holeH * 0.42, hedgeDarkPal, { fur: 5 })
+    plushBall(ctx, cx + holeW * 0.3, yBot - holeH * 0.18, holeW * 0.55, holeH * 0.3, hedgeDarkPal, { fur: 5 })
+    // 洞口（深绿拱形 + 土路微光）
+    const hg = ctx.createLinearGradient(0, yTop, 0, yBot)
+    hg.addColorStop(0, '#386E42')
+    hg.addColorStop(0.7, '#2C5A34')
+    hg.addColorStop(1, '#4A7040')
+    ctx.fillStyle = hg
+    ctx.beginPath()
+    ctx.moveTo(cx - holeW / 2, yBot)
+    ctx.lineTo(cx - holeW / 2, yTop + holeW / 2)
+    ctx.arc(cx, yTop + holeW / 2, holeW / 2, Math.PI, 0)
+    ctx.lineTo(cx + holeW / 2, yBot)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillStyle = 'rgba(220,190,142,0.38)'
+    ctx.beginPath()
+    ctx.ellipse(cx, yBot - 4, holeW * 0.34, 5.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+    // 边缘叶簇框住拱门 + 两侧浅绿球
+    plushSeed(3100 + lane * 23)
+    const rim: Array<[number, number, number]> = [
+      [-0.54, 0.74, 0.24], [-0.57, 0.4, 0.26], [-0.44, 0.1, 0.24], [-0.12, -0.04, 0.26],
+      [0.24, 0.02, 0.24], [0.5, 0.24, 0.25], [0.55, 0.58, 0.24],
+    ]
+    for (const [fx, fy, fr] of rim) {
+      const r = holeW * fr
+      plushBall(ctx, cx + fx * holeW, yTop + fy * holeH, r, r * 0.92, hedgeLightPal, { fur: r * 0.18 })
+    }
+    // 点缀小花/浆果（每洞 1-2 处，克制）
+    ctx.fillStyle = lane % 2 === 0 ? '#F8BBD0' : '#FFF59D'
+    const fx2 = cx - holeW * 0.52, fy2 = yTop + holeH * 0.3
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2
+      ctx.beginPath()
+      ctx.arc(fx2 + Math.cos(a) * 3.2, fy2 + Math.sin(a) * 3.2, 2.2, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.fillStyle = '#FFB300'
+    ctx.beginPath()
+    ctx.arc(fx2, fy2, 1.8, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#EF5350'
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath()
+      ctx.arc(cx + holeW * (0.34 + rand() * 0.22), yTop + holeH * (0.12 + rand() * 0.3), 2.7, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
 
   // ---- 前景草 fringe（底边）+ 暖阳氛围 + 暗角 ----
