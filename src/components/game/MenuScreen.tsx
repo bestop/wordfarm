@@ -12,7 +12,7 @@ import {
   getWordStatsSummaryCached, subscribeWordStats, type WordStatsSummary,
 } from '@/game/wordStats'
 import ParentReport from './ParentReport'
-import PlantAvatar from './PlantAvatar'
+import Logo from './Logo'
 import PlushIcon, { type PlushIconName } from './PlushIcon'
 
 const EMPTY_WORD_STATS: WordStatsSummary = { tracked: 0, due: 0, mastered: 0 }
@@ -157,13 +157,11 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
       <div className="relative z-10 w-full flex flex-col items-center">
         {/* 顶部品牌区 */}
         <header className="wf-rise text-center mb-10 select-none">
-          {/* 单个主图标：向日葵毛绒头像置于渐变圆角徽章底座（与扁平徽章图标同风格） */}
+          {/* 品牌 Logo：扁平几何向日葵 SVG（非毛绒，与徽章图标同体系） */}
           <div className="relative mx-auto w-fit mb-6" aria-hidden>
             {/* 柔和光晕 */}
             <div className="absolute inset-0 -m-5 rounded-full bg-[radial-gradient(circle,rgba(255,224,130,0.55)_0%,rgba(255,224,130,0)_70%)]" />
-            <div className="relative animate-[wfFloat_6s_ease-in-out_infinite] rounded-[38px] bg-[linear-gradient(145deg,#FFF7D6_0%,#FFE9A8_45%,#DDF0C2_100%)] p-2.5 shadow-[0_18px_40px_rgba(190,140,40,0.28),inset_0_2px_0_rgba(255,255,255,0.95),inset_0_-6px_14px_rgba(190,140,40,0.14)] ring-1 ring-white/90">
-              <PlantAvatar type="sunflower" size={112} className="rounded-[30px] ring-2 ring-white/80" />
-            </div>
+            <Logo size={132} className="relative animate-[wfFloat_6s_ease-in-out_infinite] drop-shadow-[0_18px_32px_rgba(190,140,40,0.30)]" />
           </div>
           <div className="inline-block rounded-full bg-[#FFF9EC]/85 px-10 py-2.5 shadow-[0_10px_28px_rgba(93,64,55,0.12),inset_0_2px_0_rgba(255,255,255,0.95)] ring-1 ring-white/90">
             <h1 className="wf-plaque-title text-4xl sm:text-5xl font-black tracking-[0.1em]">单词农场</h1>
