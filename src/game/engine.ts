@@ -11,6 +11,7 @@ import {
 import type { Word } from './words/meta'
 import { QuizEngine, type QuizQuestion, type WrongWordEntry } from './quizEngine'
 import { audioManager } from './audio'
+import { currentGameSkin } from './zombieSkin'
 
 // ============ 类型 ============
 export type Phase = 'ready' | 'playing' | 'paused' | 'over' | 'victory'
@@ -56,7 +57,7 @@ export interface EnginePlant {
   biteSettled: boolean
   biteTargetId: number | null
   sunTimer: number
-  /** 造型：种下时随机毛绒/玩具各 50%，同局混搭（纯视觉） */
+  /** 造型：本局统一造型（开局掷一次，植物+僵尸同套，纯视觉） */
   skin: 'plush' | 'toy'
 }
 
@@ -705,7 +706,7 @@ export class GameEngine {
       biteSettled: false,
       biteTargetId: null,
       sunTimer: type === 'sunflower' ? (def.sunInterval || 8000) * 0.6 : 0,
-      skin: Math.random() < 0.5 ? 'plush' : 'toy',
+      skin: currentGameSkin(),
     }
     this.plants.push(plant)
     this.plantsPlaced++

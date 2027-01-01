@@ -9,6 +9,7 @@ const { fpsMonitor } = require('./fpsMonitor.js');
 // v55 拆分: roundRect 兼容函数移至 canvasHelpers.js, 僵尸离屏插画移至 zombiePainter.js
 const { safeRoundRect } = require('./canvasHelpers.js');
 const zombiePainter = require('./zombiePainter.js');
+const { rollGameSkin, currentGameSkin } = require('./gameSkin.js');
 // v114 毛绒同步：plush 原语 + 植物毛绒画家（同事并行新建；缺失时降级旧矢量画法，不阻塞游戏）
 let plush = null;
 let plantPainter = null;
@@ -844,21 +845,20 @@ class Renderer {
    * - 表情严格对齐 _drawCuteFace 比例，确保僵尸与植物表情一致
    * - 高清化：按 dpr × SUPERSAMPLE=2 超采样，drawImage 时自动 downscale，各机型清晰锐利
    */
-  /** 每局开始掷造型：毛绒/玩具各 50% 自动随机（无手动选择），整局统一 */
-  rollZombieSkin() {
-    this._rolledSkin = Math.random() < 0.5 ? 'plush' : 'toy';
-    return this._rolledSkin;
+  /** 每局开始掷造型：毛绒/玩具各 50% 自动随机（无手动选择），植物+僵尸整局统一 */
+  rollGameSkin() {
+    return rollGameSkin();
   }
 
-  _zombieSkin() {
-    return this._rolledSkin || this.rollZombieSkin();
+  _gameSkin() {
+    return currentGameSkin();
   }
 
   _renderZombieToOffscreen(type, pose) {
     // v114 对接同事新 API: renderZombieToOffscreen(type, dpr, pose) -> {canvas,size}|null
     // 兼容旧签名 (type, renderer) -> canvas：按返回值形状识别
     try {
-      const out = zombiePainter.renderZombieToOffscreen(type, this.dpr || 1, pose || 0, this._zombieSkin());
+      const out = zombiePainter.renderZombieToOffscreen(type, this.dpr || 1, pose || 0, this._gameSkin());
       if (out && out.canvas) return out.canvas;
       if (out && typeof out.getContext === 'function') return out;
       // 新 API 返回 null 时再试旧签名兜底
@@ -877,7 +877,7 @@ class Renderer {
 
   /** v114 僵尸毛绒精灵缓存（类型 × 行走帧） */
   _getZombieSprite(type, pose) {
-    const key = type + '-' + pose + '-' + this._zombieSkin();
+    const key = type + '-' + pose + '-' + this._gameSkin();
     if (this._zombieSpriteCache[key] !== undefined) return this._zombieSpriteCache[key];
     let spr = null;
     try { spr = this._renderZombieToOffscreen(type, pose); } catch (e) { spr = null; }

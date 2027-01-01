@@ -22,7 +22,7 @@ export interface PlantPaintCtx {
   fuseTimer: number
   chomperState: 'idle' | 'snap' | 'swallow'
   stateTimer: number
-  /** 造型：plush 毛绒（默认）/ toy 玩具；每株种下时随机，商店头像不传=毛绒 */
+  /** 造型：plush 毛绒（默认）/ toy 玩具；整局统一（开局掷一次），商店头像不传=毛绒 */
   skin?: 'plush' | 'toy'
 }
 
