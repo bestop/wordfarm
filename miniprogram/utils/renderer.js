@@ -9,8 +9,6 @@ const { fpsMonitor } = require('./fpsMonitor.js');
 // v55 拆分: roundRect 兼容函数移至 canvasHelpers.js, 僵尸离屏插画移至 zombiePainter.js
 const { safeRoundRect } = require('./canvasHelpers.js');
 const zombiePainter = require('./zombiePainter.js');
-let storageManager = null;
-try { storageManager = require('./storageManager.js'); } catch (e) { storageManager = null; }
 // v114 毛绒同步：plush 原语 + 植物毛绒画家（同事并行新建；缺失时降级旧矢量画法，不阻塞游戏）
 let plush = null;
 let plantPainter = null;
@@ -846,14 +844,9 @@ class Renderer {
    * - 表情严格对齐 _drawCuteFace 比例，确保僵尸与植物表情一致
    * - 高清化：按 dpr × SUPERSAMPLE=2 超采样，drawImage 时自动 downscale，各机型清晰锐利
    */
-  /** 每局开始掷造型：random 档毛绒/玩具各 50%，锁定档用锁定值；整局统一 */
+  /** 每局开始掷造型：毛绒/玩具各 50% 自动随机（无手动选择），整局统一 */
   rollZombieSkin() {
-    let setting = 'random';
-    try {
-      const d = storageManager && storageManager.loadUserData();
-      if (d && (d.zombieSkin === 'plush' || d.zombieSkin === 'toy')) setting = d.zombieSkin;
-    } catch (e) { /* 默认随机 */ }
-    this._rolledSkin = setting === 'random' ? (Math.random() < 0.5 ? 'plush' : 'toy') : setting;
+    this._rolledSkin = Math.random() < 0.5 ? 'plush' : 'toy';
     return this._rolledSkin;
   }
 
@@ -1418,7 +1411,7 @@ class Renderer {
     const variant = def.type === 'chomper' ? (plant.chomperState || 'idle')
       : def.type === 'cherry' ? (plant.fuseTimer > 0 ? 'fuse' : 'idle') : 'idle';
     const dprKey = Math.max(1, Math.round((this.dpr || 1) * 2));
-    const key = def.type + '-' + variant + '-' + hpBucket + '@' + dprKey;
+    const key = def.type + '-' + (plant.skin || 'plush') + '-' + variant + '-' + hpBucket + '@' + dprKey;
     if (this._plantSpriteCache[key]) return this._plantSpriteCache[key];
     try {
       const R = 90;
@@ -1439,7 +1432,8 @@ class Renderer {
         health: plant.health,
         maxHealth: plant.maxHealth,
         fuseTimer: plant.fuseTimer || 0,
-        chomperState: plant.chomperState || 'idle'
+        chomperState: plant.chomperState || 'idle',
+        skin: plant.skin || 'plush'
       }, R);
       this._plantSpriteCache[key] = canvas;
       return canvas;

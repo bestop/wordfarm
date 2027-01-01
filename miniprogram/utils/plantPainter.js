@@ -16,6 +16,7 @@ function safeRoundRect(ctx, x, y, w, h, r) {
     ctx.closePath();
 }
 const plush_1 = require('./plush.js');
+const { drawPlantToyBody } = require('./plantToy.js'); // 玩具造型（每株随机，p.skin==='toy'）
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const PAL = {
     leaf: { light: '#C9EF9E', mid: '#7CC45F', dark: '#4E9438', stitch: 'rgba(70,130,50,0.6)' },
@@ -88,7 +89,10 @@ function drawPlantArt(ctx, p, r) {
     ctx.beginPath();
     ctx.ellipse(0, r * SHADOW.Y, r * SHADOW.RX, r * SHADOW.RY, 0, 0, Math.PI * 2);
     ctx.fill();
-    switch (p.type) {
+    if (p.skin === 'toy') {
+        drawPlantToyBody(ctx, p, r);
+    }
+    else switch (p.type) {
         case 'shooter':
             drawShooter(ctx, r);
             break;

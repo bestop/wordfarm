@@ -56,6 +56,8 @@ export interface EnginePlant {
   biteSettled: boolean
   biteTargetId: number | null
   sunTimer: number
+  /** 造型：种下时随机毛绒/玩具各 50%，同局混搭（纯视觉） */
+  skin: 'plush' | 'toy'
 }
 
 export interface EngineProjectile {
@@ -703,6 +705,7 @@ export class GameEngine {
       biteSettled: false,
       biteTargetId: null,
       sunTimer: type === 'sunflower' ? (def.sunInterval || 8000) * 0.6 : 0,
+      skin: Math.random() < 0.5 ? 'plush' : 'toy',
     }
     this.plants.push(plant)
     this.plantsPlaced++

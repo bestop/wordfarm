@@ -856,7 +856,7 @@ const plantSpriteCache = new Map<string, OffscreenCanvas | HTMLCanvasElement>()
 function getPlantSprite(p: EnginePlant, dpr: number) {
   const hpBucket = p.health < p.maxHealth ? Math.round((p.health / Math.max(1, p.maxHealth)) * 10) : 10
   const variant = p.type === 'chomper' ? p.chomperState : p.type === 'cherry' ? (p.fuseTimer > 0 ? 'fuse' : 'idle') : 'idle'
-  const key = `${p.type}-${variant}-${hpBucket}@${Math.max(1, Math.round(dpr * 2))}`
+  const key = `${p.type}-${p.skin}-${variant}-${hpBucket}@${Math.max(1, Math.round(dpr * 2))}`
   const hit = plantSpriteCache.get(key)
   if (hit) return hit
   const ss = Math.max(0.5, dpr) * 2
@@ -876,6 +876,7 @@ function getPlantSprite(p: EnginePlant, dpr: number) {
       fuseTimer: p.fuseTimer,
       chomperState: p.chomperState,
       stateTimer: p.stateTimer,
+      skin: p.skin,
     }, PLANT_SPRITE_R)
   } catch { /* 逐实体隔离 */ }
   plantSpriteCache.set(key, cv)

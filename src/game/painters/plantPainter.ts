@@ -4,6 +4,7 @@
 //   · 状态变体：坚果受伤补丁 / 食人花咬合 / 樱桃引信火花
 import type { PlantType } from '../constants'
 import { COLORS, SHADOW, Pen, safeRoundRect, type Ctx2D } from './tokens'
+import { drawPlantToyBody } from './plantToy'
 import {
   plushSeed, plushBall, stitchEllipse, stitchArc, stitchLine,
   buttonEye, feltBlush, feltPatch, feltTriangle, type PlushPalette,
@@ -21,6 +22,8 @@ export interface PlantPaintCtx {
   fuseTimer: number
   chomperState: 'idle' | 'snap' | 'swallow'
   stateTimer: number
+  /** 造型：plush 毛绒（默认）/ toy 玩具；每株种下时随机，商店头像不传=毛绒 */
+  skin?: 'plush' | 'toy'
 }
 
 export interface FaceOpts {
@@ -109,7 +112,9 @@ export function drawPlantArt(ctx: Ctx2D, pen: Pen, p: PlantPaintCtx, r: number) 
   ctx.ellipse(0, r * SHADOW.Y, r * SHADOW.RX, r * SHADOW.RY, 0, 0, Math.PI * 2)
   ctx.fill()
 
-  switch (p.type) {
+  if (p.skin === 'toy') {
+    drawPlantToyBody(ctx, p, r)
+  } else switch (p.type) {
     case 'shooter': drawShooter(ctx, r); break
     case 'wall': drawWall(ctx, p, r); break
     case 'freezer': drawFreezer(ctx, r); break

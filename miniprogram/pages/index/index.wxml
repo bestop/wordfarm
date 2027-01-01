@@ -165,13 +165,6 @@
       <image class="hero-img" src="/images/banner-hero.jpg" mode="aspectFill" />
       <view class="hero-shine"></view>
       <view class="hero-vs"><text class="hero-vs-text">VS</text></view>
-      <!-- 僵尸造型切换小胶囊（主图右下角悬浮，不占一屏布局） -->
-      <view class="skin-switch">
-        <text class="skin-switch-label">僵尸造型</text>
-        <view class="skin-opt {{zombieSkin === 'random' ? 'active' : ''}}" data-skin="random" bindtap="onSelectZombieSkin"><text>随机</text></view>
-        <view class="skin-opt {{zombieSkin === 'plush' ? 'active' : ''}}" data-skin="plush" bindtap="onSelectZombieSkin"><text>毛绒</text></view>
-        <view class="skin-opt {{zombieSkin === 'toy' ? 'active' : ''}}" data-skin="toy" bindtap="onSelectZombieSkin"><text>玩具</text></view>
-      </view>
     </view>
 
     <!-- 4. 词库选择：单排六枚糖果果冻胶囊（六色挂钩 diff-pill--key，选中白圈+小芽）

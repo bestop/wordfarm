@@ -104,7 +104,8 @@ class PlantManager {
       chomperSwallowProgress: 0,                       // 吞咽鼓起进度 0~1
       // v64 角色动效（纯视觉，渲染层读取）：
       age: 0,                // 存活时长(ms) — 入场弹跳动画用（< PLANT.SPAWN_POP_MS 内播弹入）
-      shootFx: 0             // 射击后坐力归一化计时(1→0) — _spawnProjectile 置 1，update 按 SHOOT_FX_MS 线性衰减
+      shootFx: 0,            // 射击后坐力归一化计时(1→0) — _spawnProjectile 置 1，update 按 SHOOT_FX_MS 线性衰减
+      skin: Math.random() < 0.5 ? 'plush' : 'toy' // 造型：种下时随机毛绒/玩具各 50%，同局混搭（纯视觉）
     };
     this.plants.push(plant);
     return { ok: true, plant: plant, cost: def.cost };
