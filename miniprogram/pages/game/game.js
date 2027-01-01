@@ -129,6 +129,7 @@ Page({
     // 初始化游戏（题库 + 难度）— v35: custom 档优先用导入词库；v82~v83: sh 档喂沪教对应年级册整库；
     //   v84: pep 档喂 PEP 对应年级册整库；v86: wy 档喂外研对应年级册整库
     const bank = pickWordBank(difficulty);
+    renderer.rollZombieSkin(); // 每局随机僵尸造型（毛绒/玩具），整局统一
     gameManager.initGame(difficulty, bank);
     if (difficulty === 'custom') {
       const pack = customWordPack.loadPack();
@@ -856,6 +857,7 @@ Page({
     // 重新初始化游戏管理器
     // v39 附带修复：custom 档重开沿用导入词库（原硬编码 WORD_BANK，重开后自定义词库被静默丢弃）
     // v82~v83: 词库选取统一收口到 pickWordBank（custom/sh/pep/wy 档独立词池，重开不丢库）
+    renderer.rollZombieSkin(); // 重开重新掷僵尸造型
     gameManager.initGame(difficulty, pickWordBank(difficulty));
     this.setData({ quizTimeLimit: gameManager.getQuizTimeLimit() });   // v39: 重读限时（同页重开局）
     gameManager.start();   // v6 修复：start() 内部会 transition 到 PLAYING 并启动 _loop

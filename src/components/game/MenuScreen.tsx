@@ -195,6 +195,24 @@ export default function MenuScreen({ userData, starting, onStart, onOpenRewards,
             <PlushIcon name={userData.soundEnabled ? 'sound' : 'mute'} size={22} />
             {userData.soundEnabled ? '音效开' : '音效关'}
           </button>
+          {/* 僵尸造型：随机（默认，每局掷毛绒/玩具）/ 毛绒 / 玩具锁定 */}
+          <span className="wf-glass-chip inline-flex items-center gap-1 pl-3.5 pr-1 py-1 rounded-full text-[#5D4037] text-sm font-semibold" role="group" aria-label="僵尸造型">
+            <PlushIcon name="zombie" size={22} /> 僵尸造型
+            {(['random', 'plush', 'toy'] as const).map((skin) => (
+              <button
+                key={skin}
+                onClick={() => saveUserData({ zombieSkin: skin })}
+                aria-pressed={userData.zombieSkin === skin}
+                className={`wf-focus px-3 py-1 rounded-full text-sm font-bold transition-colors ${
+                  userData.zombieSkin === skin
+                    ? 'bg-gradient-to-br from-[#8FD27A] to-[#57AA4A] text-white shadow-[0_4px_12px_rgba(79,155,63,0.35)]'
+                    : 'text-[#8D6E63] hover:bg-white/70'
+                }`}
+              >
+                {skin === 'random' ? '随机' : skin === 'plush' ? '毛绒' : '玩具'}
+              </button>
+            ))}
+          </span>
         </div>
 
         {/* ① 难度选择：点卡片仅选中 */}

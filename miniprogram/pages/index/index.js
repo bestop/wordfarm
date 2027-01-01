@@ -63,6 +63,7 @@ Page({
     // 游戏数据
     difficulty: 'junior',
     soundEnabled: true,
+    zombieSkin: 'random', // 僵尸造型：random 每局随机（默认）/ plush 毛绒 / toy 玩具
     highestScore: 0,
     totalGames: 0,
     rewardPoints: 0,          // v32: 亲子积分（奖励中心入口）
@@ -157,6 +158,7 @@ Page({
       this.setData({
         difficulty: g.difficulty,
         soundEnabled: g.soundEnabled,
+        zombieSkin: ['plush', 'toy'].includes(storageManager.loadUserData().zombieSkin) ? storageManager.loadUserData().zombieSkin : 'random',
         highestScore: g.highestScore,
         totalGames: g.totalGames,
         rewardPoints: rewardManager.getWallet().points,
@@ -493,6 +495,15 @@ Page({
       },
       fail: () => { /* 取消 */ }
     });
+  },
+
+  /* 僵尸造型切换：毛绒 / 玩具，选择持久化，游戏中即时生效（精灵缓存按造型分开） */
+  onSelectZombieSkin(e) {
+    const skin = ['plush', 'toy'].includes(e.currentTarget.dataset.skin) ? e.currentTarget.dataset.skin : 'random';
+    if (skin === this.data.zombieSkin) return;
+    this.setData({ zombieSkin: skin });
+    storageManager.saveUserData({ zombieSkin: skin });
+    if (wx.vibrateShort) wx.vibrateShort({ type: 'light' });
   },
 
   onToggleSound() {

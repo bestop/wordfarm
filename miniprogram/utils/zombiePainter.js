@@ -16,6 +16,8 @@ function safeRoundRect(ctx, x, y, w, h, r) {
     ctx.closePath();
 }
 const plush_1 = require('./plush.js');
+let zombieToy = null;
+try { zombieToy = require('./zombieToy.js'); } catch (e) { zombieToy = null; }
 const UNIT = 50;
 // v118 肤色微差拉开辨识: 铁桶灰绿 / 小鬼偏青 / 橄榄球橄榄 / 舞王薄荷 / 王深绿
 const SKIN = {
@@ -51,7 +53,7 @@ function makeCanvas(w, h) {
     return null;
 }
 /** 离屏渲染总入口 */
-function renderZombieToOffscreen(type, dpr, pose = 0) {
+function renderZombieToOffscreen(type, dpr, pose = 0, style = 'plush') {
     const ss = Math.max(0.5, dpr) * OFFSCREEN.SUPERSAMPLE;
     const size = UNIT * 3.6;
     const canvas = makeCanvas(Math.round(size * ss), Math.round(size * ss));
@@ -69,7 +71,8 @@ function renderZombieToOffscreen(type, dpr, pose = 0) {
     ctx.beginPath();
     ctx.ellipse(0, U * 1.12, U * 0.78, U * 0.2, 0, 0, Math.PI * 2);
     ctx.fill();
-    drawZombiePlush(ctx, type, pose, U);
+    if (style === 'toy' && zombieToy) zombieToy.drawZombieToy(ctx, type, pose, U);
+    else drawZombiePlush(ctx, type, pose, U);
     return { canvas, size };
 }
 function drawZombiePlush(ctx, type, pose, U) {

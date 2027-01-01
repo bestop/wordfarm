@@ -7,7 +7,8 @@ const DEFAULT_USER_DATA = {
   highestScore: 0,
   totalGames: 0,
   difficulty: 'junior',
-  soundEnabled: true
+  soundEnabled: true,
+  zombieSkin: 'random' // 僵尸造型：random 每局随机（默认）/ plush 毛绒锁定 / toy 玩具锁定
   // v6 修复 (Task 11 F25): 删除 lastPlayedAt 字段（除 README 外零读取站点）
 };
 

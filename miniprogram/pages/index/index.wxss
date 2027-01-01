@@ -1690,3 +1690,32 @@
 /* v125 去阳光图案 + 标题再下移 */
 .nav-title { transform: translateY(72rpx); }
 .main-view { padding-top: 62rpx; }
+
+/* 僵尸造型切换小胶囊（主图右下角） */
+.skin-switch {
+  position: absolute;
+  right: 18rpx;
+  bottom: 16rpx;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 6rpx 6rpx 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 249, 236, 0.88);
+  border: 2rpx solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 8rpx 20rpx rgba(120, 85, 40, 0.22);
+}
+.skin-switch-label { font-size: 22rpx; font-weight: 800; color: #8A5A28; margin-right: 2rpx; }
+.skin-opt {
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 800;
+  color: #A08A70;
+}
+.skin-opt.active {
+  color: #FFFFFF;
+  background: linear-gradient(180deg, #8FD27A 0%, #57AA4A 100%);
+  box-shadow: 0 4rpx 10rpx rgba(79, 155, 63, 0.4);
+}

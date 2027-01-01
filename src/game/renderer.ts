@@ -14,6 +14,7 @@ import { Pen, starShape, type Ctx2D } from './painters/tokens'
 import { renderZombieToOffscreen, type ZombieSprite } from './painters/zombiePainter'
 import { drawPlantArt, drawCuteFace } from './painters/plantPainter'
 import { plushBall, stitchEllipse, plushSeed } from './painters/plush'
+import { currentZombieSkin } from './zombieSkin'
 
 // ============ 马卡龙色板 ============
 const C = {
@@ -64,10 +65,11 @@ function makeCanvas(w: number, h: number): OffscreenCanvas | HTMLCanvasElement {
 const spriteCache = new Map<string, ZombieSprite>()
 
 function getZombieSprite(type: ZombieType, dpr: number, pose: 0 | 1 = 0): ZombieSprite | null {
-  const key = `${type}@${Math.max(1, Math.round(dpr * 2))}p${pose}`
+  const style = currentZombieSkin()
+  const key = `${type}@${Math.max(1, Math.round(dpr * 2))}p${pose}-${style}`
   const hit = spriteCache.get(key)
   if (hit) return hit
-  const spr = renderZombieToOffscreen(type, dpr, ZOMBIE_TYPES[type].color, pose)
+  const spr = renderZombieToOffscreen(type, dpr, ZOMBIE_TYPES[type].color, pose, style)
   if (!spr) return null
   spriteCache.set(key, spr)
   return spr

@@ -9,6 +9,7 @@
 //   · 行走双帧：摆臂 + 迈步交替（pose 0/1 两张精灵）
 import type { ZombieType } from '../constants'
 import { COLORS, OFFSCREEN, safeRoundRect, type Ctx2D } from './tokens'
+import { drawZombieToy } from './zombieToy'
 import {
   plushSeed, plushBall, stitchEllipse, stitchArc, stitchLine,
   buttonEye, feltBlush, feltPatch, feltTriangle, furEdge, type PlushPalette,
@@ -56,8 +57,10 @@ function makeCanvas(w: number, h: number): OffscreenCanvas | HTMLCanvasElement |
 }
 
 /** 离屏渲染总入口 */
+export type ZombieStyle = 'plush' | 'toy'
+
 export function renderZombieToOffscreen(
-  type: ZombieType, dpr: number, skin: string, pose: 0 | 1 = 0,
+  type: ZombieType, dpr: number, skin: string, pose: 0 | 1 = 0, style: ZombieStyle = 'plush',
 ): ZombieSprite | null {
   void skin
   const ss = Math.max(0.5, dpr) * OFFSCREEN.SUPERSAMPLE
@@ -77,7 +80,8 @@ export function renderZombieToOffscreen(
   ctx.ellipse(0, U * 1.12, U * 0.78, U * 0.2, 0, 0, Math.PI * 2)
   ctx.fill()
 
-  drawZombiePlush(ctx, type, pose, U)
+  if (style === 'toy') drawZombieToy(ctx, type, pose, U)
+  else drawZombiePlush(ctx, type, pose, U)
   return { canvas, size }
 }
 

@@ -16,6 +16,7 @@ import {
 import { settleWin, settleLose, type SettleResult } from '@/game/reward'
 import { speakWord, stopSpeaking } from '@/game/speech'
 import { resolveWordBank } from '@/game/words'
+import { rollZombieSkin } from '@/game/zombieSkin'
 
 import MenuScreen from './MenuScreen'
 import Hud from './Hud'
@@ -193,6 +194,7 @@ export default function PvZGame() {
       } finally {
         setStarting(false)
       }
+      rollZombieSkin() // 每局随机僵尸造型（毛绒/玩具），整局统一
       setResult(null)
       setScreen('game')
       // 等布局就绪后启动

@@ -3,11 +3,15 @@
 
 import { STORAGE_KEYS } from './constants'
 
+export type ZombieSkin = 'random' | 'plush' | 'toy'
+
 export interface UserData {
   highestScore: number
   totalGames: number
   difficulty: string
   soundEnabled: boolean
+  /** 僵尸造型：random 每局随机（默认）/ plush 毛绒锁定 / toy 玩具锁定 */
+  zombieSkin: ZombieSkin
 }
 
 function isBrowser() {
@@ -109,4 +113,5 @@ export const DEFAULT_USER_DATA: UserData = {
   totalGames: 0,
   difficulty: 'junior',
   soundEnabled: true,
+  zombieSkin: 'random',
 }
